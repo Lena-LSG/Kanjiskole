@@ -5,7 +5,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [1.1.0] - 2026-11-30
 
-Explanations that explain, and a gentler start.
+Explanations that explain, more practice, new statistics, and updates that never lose data.
 
 ### Added
 - **"Why?" says why.** Every reading is labelled on or kun, with the rule that decides it (kanji together without
