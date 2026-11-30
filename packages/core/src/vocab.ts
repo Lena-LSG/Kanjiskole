@@ -61,6 +61,19 @@ function nearby(word: Word, data: KanjiData): Word[] {
 export const unlockedWords = (data: KanjiData, known: ReadonlySet<string>): Word[] =>
   vocabOrder(data).filter((w) => kanjiIn(w).every((c) => known.has(c)));
 
+/** Words that `after` unlocks and `before` didn't: what a session or a calibration just opened up, in order. */
+export function newlyUnlocked(data: KanjiData, before: ReadonlySet<string>, after: ReadonlySet<string>): Word[] {
+  const gained = [...after].filter((k) => !before.has(k));
+  if (!gained.length) return [];
+  const { byKanji } = index(data);
+  const seen = new Set<Word>();
+  for (const k of gained) for (const w of byKanji.get(k) ?? []) seen.add(w);
+  const { pos } = index(data);
+  return [...seen]
+    .filter((w) => kanjiIn(w).every((c) => after.has(c)) && !kanjiIn(w).every((c) => before.has(c)))
+    .sort((a, b) => pos.get(a)! - pos.get(b)!);
+}
+
 export function newWords(cards: ReadonlyMap<string, CardState>, data: KanjiData, known: ReadonlySet<string>, n: number): string[] {
   const out: string[] = [];
   for (const w of unlockedWords(data, known)) {
@@ -88,28 +101,29 @@ export function vocabProgress(cards: ReadonlyMap<string, CardState>, data: Kanji
 export type WordKind = "word-meaning" | "word-read" | "word-type" | "word-spell" | "word-listen";
 
 export type WordExercise =
-  | { kind: "word-meaning"; word: Word; options: { label: string; ok: boolean }[] }
+  /** Pick the meaning; each option carries the word it belongs to, so a wrong pick can be explained. */
+  | { kind: "word-meaning"; word: Word; options: { label: string; ok: boolean; w: string }[] }
   | { kind: "word-read"; word: Word; options: { label: string; ok: boolean }[] }
   | { kind: "word-type"; word: Word }
   /** Shown the reading and gloss, pick the right spelling among look-alike spellings. */
   | { kind: "word-spell"; word: Word; options: { label: string; ok: boolean }[] }
   /** Hear the reading, pick the word. Only offered when a Japanese voice is available. */
-  | { kind: "word-listen"; word: Word; options: { label: string; ok: boolean }[] };
+  | { kind: "word-listen"; word: Word; options: { label: string; ok: boolean; w: string }[] };
 
 const firstGloss = (g: string) => g.split(",")[0]!.trim().toLowerCase();
 
 /** Glosses of nearby words or words sharing a kanji: plausible, never the same meaning. */
-function meaningOptions(word: Word, data: KanjiData, rng: Rng): { label: string; ok: boolean }[] | null {
+function meaningOptions(word: Word, data: KanjiData, rng: Rng): { label: string; ok: boolean; w: string }[] | null {
   const near = nearby(word, data);
   const seen = new Set([firstGloss(word.g)]);
-  const wrong: string[] = [];
+  const wrong: Word[] = [];
   for (const w of shuffle(rng, near)) {
     if (wrong.length >= 3) break;
     const f = firstGloss(w.g);
-    if (!seen.has(f)) { seen.add(f); wrong.push(w.g); }
+    if (!seen.has(f)) { seen.add(f); wrong.push(w); }
   }
   if (wrong.length < 3) return null;
-  return shuffle(rng, [{ label: word.g, ok: true }, ...wrong.map((label) => ({ label, ok: false }))]);
+  return shuffle(rng, [{ label: word.g, ok: true, w: word.w }, ...wrong.map((x) => ({ label: x.g, ok: false, w: x.w }))]);
 }
 
 /** The same word with one kanji swapped for a look-alike (時間 → 持間), never a real word read the same way. */
@@ -129,11 +143,11 @@ function spellOptions(word: Word, data: KanjiData, rng: Rng): { label: string; o
 }
 
 /** Nearby words to hear against, never one that sounds the same (you can't tell 機会 from 機械 by ear). */
-function listenOptions(word: Word, data: KanjiData, rng: Rng): { label: string; ok: boolean }[] | null {
+function listenOptions(word: Word, data: KanjiData, rng: Rng): { label: string; ok: boolean; w: string }[] | null {
   const near = nearby(word, data).filter((w) => !validReadings(w).has(word.r) && !validReadings(word).has(w.r));
   const wrong = shuffle(rng, near).slice(0, 3).map((w) => w.w);
   if (wrong.length < 3) return null;
-  return shuffle(rng, [{ label: word.w, ok: true }, ...wrong.map((label) => ({ label, ok: false }))]);
+  return shuffle(rng, [{ label: word.w, ok: true, w: word.w }, ...wrong.map((label) => ({ label, ok: false, w: label }))]);
 }
 
 const WEIGHTS: Record<0 | 1 | 2, Record<WordKind, number>> = {

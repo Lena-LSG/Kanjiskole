@@ -8,7 +8,7 @@ import Svg, { Path, Rect } from "react-native-svg";
 import { t } from "@/i18n";
 import { C, GUTTER, R } from "@/theme";
 import { MAX_W } from "./Screen";
-import { Circle, J, T, WhitePill } from "./ui";
+import { Circle, J, LinkButton, T, WhitePill } from "./ui";
 
 export const STAGE_COLOR = [C.map.unseen, C.map.learning, C.map.young, C.map.mature] as const;
 
@@ -56,11 +56,18 @@ export function Hub({ glyph, children }: { glyph: string; children: ReactNode })
   );
 }
 
-/** Start the session, or, when nothing is left today, take extra new cards beyond the allowance. */
-export function StartOrExtra({ waiting, onStart, onExtra, canExtra = true }: { waiting: number; onStart: () => void; onExtra: () => void; canExtra?: boolean }) {
+/**
+ * Start the session; when nothing is left today, take extra new cards beyond the allowance, or practise the weakest
+ * old cards (which keeps what's learned from going quiet between its scheduled reviews).
+ */
+export function StartOrExtra({ waiting, onStart, onExtra, canExtra = true, onPractice }: { waiting: number; onStart: () => void; onExtra: () => void; canExtra?: boolean; onPractice?: () => void }) {
   if (waiting) return <WhitePill label={t.track.start} onPress={onStart} />;
-  if (!canExtra) return null;
-  return <WhitePill label={t.track.extra} accessibilityHint={t.track.extraSub} onPress={onExtra} />;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
+      {canExtra ? <WhitePill label={t.track.extra} accessibilityHint={t.track.extraSub} onPress={onExtra} /> : null}
+      {onPractice ? <LinkButton label={t.track.practice} accessibilityHint={t.track.practiceSub} onPress={onPractice} /> : null}
+    </View>
+  );
 }
 
 /** Today's reviews and new cards side by side, with "+5" for more than the daily allowance. */

@@ -71,3 +71,21 @@ describe("word status and levels", () => {
     expect(lv[0]!.words.every((x) => x.j === 5)).toBe(true);
   });
 });
+
+describe("practice beyond what's due", () => {
+  it("picks started cards that aren't due, weakest first, within the track", async () => {
+    const { practiceCards } = await import("../src/stats.ts");
+    const now = local(2026, 11, 20);
+    const log: KanjiEvent[] = [
+      r("日", local(2026, 11, 1)), r("日", local(2026, 11, 5)),
+      r("月", local(2026, 11, 18)),
+      r("あ", local(2026, 11, 18)),
+    ];
+    const cards = replay(log);
+    const got = practiceCards(cards, now, 10, inTrack("kanji"));
+    expect(got.length).toBeGreaterThan(0);
+    expect(got.every((k) => k === "日" || k === "月")).toBe(true);
+    expect(got).not.toContain("あ");
+    expect(practiceCards(cards, now, 1, inTrack("kanji"))).toHaveLength(Math.min(1, got.length));
+  });
+});
