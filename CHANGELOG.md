@@ -31,7 +31,16 @@ Explanations that explain, and a gentler start.
 - **A learning step for new cards**: after the first right answer, a new card comes back once more later in the same
   session before FSRS takes over.
 
+- **New statistics** per track: headline numbers that count up (accuracy ring, streak, minutes this week, cards
+  started), a half-year activity calendar, the last 30 days (right and wrong), reviews coming up over the next two
+  weeks, accuracy week by week, growth over 90 days, JLPT levels for kanji, and accuracy by exercise type. Bars grow
+  in and numbers count up; with reduced motion switched on in the system they simply appear.
+
 ### Changed
+- **Updates never lose data.** Reading storage is tolerant (a damaged row or an event from a newer version is
+  skipped, kept, and never empties the app), the schema is versioned with additive-only migrations tested on real
+  SQLite, the web asks the browser to keep its data, and a CI check refuses a release that changes the package id,
+  the database name or the signing setup, or whose versionCode doesn't rise.
 - **Sessions are shuffled**: reviews come in random order (cards learned together fall due together and came back in
   the order you learned them), new cards are spread among them, and a new card's quiz and a missed card come back
   after a random two to five cards, so the order can't be learned instead of the cards. The progress bar counts the

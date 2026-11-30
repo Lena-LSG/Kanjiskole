@@ -258,3 +258,18 @@ path, and explanations that said *why*. Lena: "'You picked this, but it's read a
   a hidden default: a *Reviews* setting maps to FSRS request retention (0.85/0.90/0.95) and replays the log so every
   card is rescheduled; *Practise 10 old* takes the started, not-yet-due cards with the lowest retrievability. FSRS
   handles early reviews (stability grows less), so practice never breaks the schedule.
+
+## 2026-11-30 — Updates never lose data
+
+Lena: "make sure the app can be updated without losing a user's data". What could lose it, and what guards it now:
+
+| Risk | Guard |
+|---|---|
+| A different signing key or package id: Android refuses the update, the only way on is uninstalling (data gone) | The key lives in EAS and never changes; `npm run check:release` (CI) fails if the package id changes or a profile switches to local credentials |
+| A versionCode that doesn't rise: the update is refused | versionCode = major·10000 + minor·100 + patch, enforced by the same check |
+| One damaged row (or an event a newer version wrote) made loading throw, so the app opened empty: the data was still there but looked lost | Rows are parsed one by one; `isUsableEvent` skips what this version can't use, `replay` never throws on it, and the row stays stored for a version that understands it. Damaged settings fall back to defaults |
+| No schema version, so a future schema change had no safe path | `app/src/storage/migrations.ts`: `PRAGMA user_version` / IndexedDB version, append-only additive steps. Tests run the real SQL on `node:sqlite`, upgrade a 1.0.0 database with data in place, forbid DROP/DELETE/rename, and pin the hash of every shipped step |
+| The browser evicting IndexedDB under storage pressure | `navigator.storage.persist()` |
+| The database file being renamed | Checked by `check:release` |
+
+Beyond the app: Android Auto Backup stays on (S13), and the JSON export is the user's own copy.

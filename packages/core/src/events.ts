@@ -57,6 +57,30 @@ export interface QueueEvent extends Base {
 
 export type KanjiEvent = ReviewEvent | CalibrateEvent | BlitzMissEvent | ImportEvent | QueueEvent;
 
+/**
+ * Whether a stored value is an event this version can apply. Anything else (a damaged row, an event a newer version
+ * wrote that this one doesn't know) is skipped, never fatal: one bad row must not make a whole history look lost.
+ * It stays in storage untouched, so a later version that understands it still has it.
+ */
+export function isUsableEvent(x: unknown): x is KanjiEvent {
+  if (!x || typeof x !== "object") return false;
+  const e = x as Record<string, unknown>;
+  if (typeof e.id !== "string" || typeof e.k !== "string" || !e.k || typeof e.at !== "number" || !Number.isFinite(e.at)) return false;
+  switch (e.t) {
+    case "review":
+      return typeof e.ok === "boolean" && (e.grade === 1 || e.grade === 2 || e.grade === 3 || e.grade === 4) && typeof e.ex === "string";
+    case "calibrate":
+      return typeof e.due === "number" && Number.isFinite(e.due);
+    case "import":
+      return [e.due, e.interval, e.ease, e.reps, e.lapses].every((n) => typeof n === "number" && Number.isFinite(n)) && typeof e.calibrated === "boolean";
+    case "blitz-miss":
+    case "queue":
+      return true;
+    default:
+      return false;
+  }
+}
+
 /** Replay order: time, then id so that equal timestamps still replay identically on every device. */
 export const byTime = (a: KanjiEvent, b: KanjiEvent) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
