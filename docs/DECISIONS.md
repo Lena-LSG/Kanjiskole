@@ -249,3 +249,12 @@ path, and explanations that said *why*. Lena: "'You picked this, but it's read a
   Heisig) aren't freely licensed.
 - **Not done, on purpose**: streak rescue prompts (the game mechanics the app exists to avoid), interest-based word
   lists (needs topic tags we haven't verified in the data), kana drills inside kanji sessions (later).
+
+- **Order and amount of practice** (Lena: "the questions are in the exact same order"; "the old needs practice too").
+  The queue was deterministic: reviews sorted by due date (so cards learned together came back in learning order) and
+  every quiz exactly three cards after its intro. Now reviews are shuffled, gaps are random (2–5 after an intro, 2–4
+  after a miss), and a new card is checked a second time 5–9 cards after its first right answer (a learning step inside
+  the session; FSRS's first interval is still its own, about three days). More practice is the learner's choice, not
+  a hidden default: a *Reviews* setting maps to FSRS request retention (0.85/0.90/0.95) and replays the log so every
+  card is rescheduled; *Practise 10 old* takes the started, not-yet-due cards with the lowest retrievability. FSRS
+  handles early reviews (stability grows less), so practice never breaks the schedule.

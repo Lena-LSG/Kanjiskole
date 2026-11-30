@@ -8,7 +8,7 @@ import { MAX_W } from "@/components/Screen";
 import { ProgressMap } from "@/components/ProgressMap";
 import { Ring } from "@/components/Ring";
 import { TAB_BAR_SPACE } from "@/components/TabBar";
-import { Circle, Group, J, Row, T, WhitePill } from "@/components/ui";
+import { Circle, Group, J, LinkButton, Row, T, WhitePill } from "@/components/ui";
 import { t } from "@/i18n";
 import { todayCounts } from "@/lib/today";
 import { useKnown } from "@/lib/known";
@@ -109,7 +109,12 @@ export default function Home() {
           </View>
           {waiting
             ? <WhitePill label={t.home.start} onPress={() => router.push("/session")} />
-            : <WhitePill label={t.home.extra} onPress={() => router.push({ pathname: "/session", params: { extra: "5" } })} />}
+            : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
+                <WhitePill label={t.home.extra} onPress={() => router.push({ pathname: "/session", params: { extra: "5" } })} />
+                {c.started ? <LinkButton label={t.track.practice} accessibilityHint={t.track.practiceSub} onPress={() => router.push({ pathname: "/session", params: { practice: "10" } })} /> : null}
+              </View>
+            )}
 
           <View style={{ marginTop: 22, flexDirection: "row", borderRadius: 6, overflow: "hidden" }}>
             <View style={{ flex: 1, backgroundColor: C.surface, padding: 16, gap: 4 }}>

@@ -1,6 +1,6 @@
-// A study session: reviews oldest-first with new kanji woven in, misses requeued three cards back.
+// A study session: reviews in random order with new kanji woven in; misses and new cards come back a few cards later.
 import {
-  afterAnswer, afterIntro, buildSession, extraNew, newlyUnlocked, explainKanjiChoice, explainReading, judgeTyped, makeExercise, newToday,
+  afterAnswer, afterIntro, remaining, inTrack, interleave, practiceCards, practiceCount, buildSession, extraNew, newlyUnlocked, explainKanjiChoice, explainReading, judgeTyped, makeExercise, newToday,
   planFor, preferredKind, preview, toKana, type CardState, type Exercise, type ExerciseKind, type Explanation, type Grade,
   type Item, type Option, type Verdict, type Word,
 } from "@kanjiskole/core";
@@ -28,9 +28,12 @@ interface Settle { grade: Grade; ex: ExerciseKind; ok: boolean; word?: string; a
 export default function Session() {
   const { cards, events, meta, record } = useApp();
   const now = useNow();
-  const { extra } = useLocalSearchParams<{ extra?: string }>();
+  const { extra, practice } = useLocalSearchParams<{ extra?: string; practice?: string }>();
   const [q, setQ] = useState<Item[]>(() => {
     const now = Date.now();
+    // "Practise old": the weakest cards that aren't due, as reviews.
+    const old = practiceCount(practice);
+    if (old !== null) return interleave(practiceCards(cards, now, old, inTrack("kanji"), meta.settings.rolloverHour), [], meta.settings.reviewStyle);
     // `extra` arrives from a URL (kanjiskole://session?extra=…): extraNew clamps it, never trusts it.
     const more = extraNew(extra);
     const onlyNew = more !== null;
@@ -60,7 +63,9 @@ export default function Session() {
 
   const kanji = data.get(head.k)!;
   const card = cards.get(head.k);
-  const bar = <TopBar onBack={leave} progress={total ? done / total : 0} label={`${done}/${total}`} />;
+  // Misses and second checks add answers, so the bar counts what's left, not the starting size.
+  const toGo = done + remaining(q);
+  const bar = <TopBar onBack={leave} progress={toGo ? done / toGo : 0} label={`${done}/${toGo}`} />;
   const status = head.fresh ? t.session.newTest : failed.has(head.k) ? t.session.again : !card || card.fsrs.reps === 0 ? t.session.newKanji : t.session.review;
 
   if (head.t === "intro") {

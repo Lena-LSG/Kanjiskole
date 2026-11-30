@@ -1,6 +1,6 @@
-// A kana session: due kana first, new ones woven in, misses back three cards later. Same grades as the kanji.
+// A kana session: due kana in random order, new ones woven in and checked twice, misses back a few cards later.
 import {
-  afterAnswer, afterIntro, areConfusable, dueKana, extraNew, interleave, judgeKana, KANA, kanaItem, makeKanaExercise, NEW_PER_DAY, newKana, newToday,
+  afterAnswer, afterIntro, remaining, practiceCards, practiceCount, areConfusable, dueKana, extraNew, interleave, judgeKana, KANA, kanaItem, makeKanaExercise, NEW_PER_DAY, newKana, newToday,
   preview, toKana, type CardState, type Grade, type Item, type KanaExercise, type Script,
 } from "@kanjiskole/core";
 import { router, useLocalSearchParams } from "expo-router";
@@ -24,7 +24,7 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace("/kana"
 
 export default function KanaSession() {
   const { cards, events, meta, record } = useApp();
-  const { script: s, extra: rawExtra } = useLocalSearchParams<{ script?: string; extra?: string }>();
+  const { script: s, extra: rawExtra, practice } = useLocalSearchParams<{ script?: string; extra?: string; practice?: string }>();
   const script: Script = s === "kata" ? "kata" : "hira";
   const [q, setQ] = useState<Item[]>(() => {
     const now = Date.now();
@@ -32,6 +32,8 @@ export default function KanaSession() {
     // "5 extra new": only new kana, beyond the day's allowance.
     const extra = extraNew(rawExtra);
     if (extra !== null) return interleave([], newKana(cards, extra, script), "quiz");
+    const old = practiceCount(practice);
+    if (old !== null) return interleave(practiceCards(cards, now, old, (k) => kanaItem(k)?.script === script, roll), [], "quiz");
     const due = dueKana(cards, now, roll).filter((k) => kanaItem(k)!.script === script);
     const left = Math.max(0, NEW_PER_DAY.kana - newToday(events, now, roll, (k) => !!kanaItem(k)));
     return interleave(due, newKana(cards, left, script), "quiz");
@@ -53,7 +55,9 @@ export default function KanaSession() {
   }
 
   const item = kanaItem(head.k)!;
-  const bar = <TopBar onBack={leave} progress={total ? done / total : 0} label={`${done}/${total}`} />;
+  // Misses and second checks add answers, so the bar counts what's left, not the starting size.
+  const toGo = done + remaining(q);
+  const bar = <TopBar onBack={leave} progress={toGo ? done / toGo : 0} label={`${done}/${toGo}`} />;
   if (head.t === "intro") {
     const next = () => { setQ((cur) => afterIntro(cur)); setStep((x) => x + 1); };
     return <Intro key={step} bar={bar} k={item.k} r={item.r} onDone={next} />;

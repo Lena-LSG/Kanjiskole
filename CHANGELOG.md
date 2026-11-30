@@ -25,6 +25,18 @@ Explanations that explain, and a gentler start.
 - **Building blocks** for new kanji (氵 water + 口 mouth + 厶 private → 治): on the introduction, after answers while a
   kanji is new or missed, and as a starting point for your own mnemonic on the kanji page.
 
+- **More practice for what you've learned**: a *Reviews* setting (fewer / normal / more: FSRS aiming at 85, 90 or 95%
+  recall), and *Practise 10 old* in every track once the day's work is done: the cards you're closest to forgetting,
+  even though they aren't due yet.
+- **A learning step for new cards**: after the first right answer, a new card comes back once more later in the same
+  session before FSRS takes over.
+
+### Changed
+- **Sessions are shuffled**: reviews come in random order (cards learned together fall due together and came back in
+  the order you learned them), new cards are spread among them, and a new card's quiz and a missed card come back
+  after a random two to five cards, so the order can't be learned instead of the cards. The progress bar counts the
+  extra answers.
+
 ### Fixed
 - "1 nye kanji" now reads "1 nyt kanji".
 

@@ -171,6 +171,7 @@ export default function Kana() {
   const readyForKanji = hira.started === hira.total && !kanjiStarted;
   const start = () => router.push({ pathname: "/kana-session", params: { script } });
   const extra = () => router.push({ pathname: "/kana-session", params: { script, extra: "5" } });
+  const practise = () => router.push({ pathname: "/kana-session", params: { script, practice: "10" } });
 
   return (
     <Hub glyph={script === "hira" ? "あ" : "ア"}>
@@ -178,7 +179,7 @@ export default function Kana() {
         onBack={leave}
         title={t.kana.title}
         sub={t.track.summary(due, fresh)}
-        action={<StartOrExtra waiting={due + fresh} onStart={start} onExtra={extra} canExtra={unstarted > 0} />}
+        action={<StartOrExtra waiting={due + fresh} onStart={start} onExtra={extra} canExtra={unstarted > 0} onPractice={p.started ? practise : undefined} />}
       />
       <View style={{ marginTop: 22 }}>
         <Segmented label={t.kana.title} value={script} onChange={setScript} options={[{ value: "hira", label: t.kana.hira }, { value: "kata", label: t.kana.kata }]} />

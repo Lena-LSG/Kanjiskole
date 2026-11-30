@@ -1,5 +1,5 @@
 // Stats over the log and the derived cards. Blitz answers are practice and never count as reviews here.
-import { isLeech, isStarted, scheduler, State, type CardState } from "./cards.ts";
+import { isDue, isLeech, isStarted, scheduler, State, type CardState } from "./cards.ts";
 import { DEFAULT_ROLLOVER, studyDay } from "./day.ts";
 import type { KanjiEvent, ReviewEvent } from "./events.ts";
 import { isKanaKey } from "./kana-track.ts";
@@ -60,6 +60,20 @@ export function weakest(cards: ReadonlyMap<string, CardState>, now: number, limi
     }))
     .sort((a, b) => Number(b.leech) - Number(a.leech) || a.retrievability - b.retrievability || b.lapses - a.lapses)
     .slice(0, limit);
+}
+
+/**
+ * Cards to practise beyond what's due: started, not due today, weakest first (lowest chance of being remembered right
+ * now). FSRS takes an early review in its stride: a card that was still well remembered gains less, nothing breaks.
+ */
+export function practiceCards(cards: ReadonlyMap<string, CardState>, now: number, n: number, include: (k: string) => boolean, rolloverHour = DEFAULT_ROLLOVER): string[] {
+  const f = scheduler();
+  return [...cards.values()]
+    .filter((c) => include(c.k) && isStarted(c) && c.fsrs.state === State.Review && !isDue(c, now, rolloverHour))
+    .map((c) => ({ k: c.k, r: f.get_retrievability(c.fsrs, new Date(now), false) }))
+    .sort((a, b) => a.r - b.r || (a.k < b.k ? -1 : 1))
+    .slice(0, n)
+    .map((x) => x.k);
 }
 
 export const leeches = (cards: ReadonlyMap<string, CardState>, include: (k: string) => boolean = (k) => isKanjiCard({ k } as CardState)) =>

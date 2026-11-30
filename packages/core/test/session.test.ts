@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { replay } from "../src/cards.ts";
 import type { KanjiEvent } from "../src/events.ts";
-import { afterAnswer, afterIntro, buildSession, newKanji, newToday, preferredKind, requeue } from "../src/session.ts";
+import { seeded } from "../src/rng.ts";
+import { afterAnswer, afterIntro, buildSession, newKanji, newToday, preferredKind, remaining, requeue, type Item } from "../src/session.ts";
 import { data, id, local } from "./helpers.ts";
 
 const d = data();
@@ -13,11 +14,14 @@ describe("buildSession", () => {
   const log: KanjiEvent[] = ks.map((k, i) => ({ id: id(), t: "calibrate", k, at: local(2026, 9, 1), due: local(2026, 10, 1 + i) }));
   const cards = replay(log);
 
-  it("puts due reviews oldest first, a new kanji after every 4th review", () => {
-    const q = buildSession(cards, d, { now, newLimit: 3, style: "quiz" });
-    expect(q.map((x) => x.t)).toEqual(["quiz", "quiz", "quiz", "quiz", "intro", "quiz", "quiz", "quiz", "quiz", "intro", "intro"]);
-    expect(q.filter((x) => x.t === "quiz").map((x) => x.k)).toEqual(ks);
+  it("shuffles due reviews, spreads new kanji among them in curriculum order", () => {
+    const q = buildSession(cards, d, { now, newLimit: 3, style: "quiz", rng: seeded(1) });
+    expect(q.map((x) => x.t)).toEqual(["quiz", "quiz", "intro", "quiz", "quiz", "intro", "quiz", "quiz", "intro", "quiz", "quiz"]);
+    expect(q.filter((x) => x.t === "quiz").map((x) => x.k).sort()).toEqual([...ks].sort());
     expect(q.filter((x) => x.t === "intro").map((x) => x.k)).toEqual(d.kanji.slice(8, 11).map((k) => k.k));
+    // Not the order they were learned (and fell due) in, and not the same order every time.
+    const orders = new Set([1, 2, 3, 4, 5].map((s) => buildSession(cards, d, { now, newLimit: 0, style: "quiz", rng: seeded(s) }).map((x) => x.k).join("")));
+    expect(orders.size).toBeGreaterThan(1);
   });
 
   it("uses flashcards for everything in flash style", () => {
@@ -36,17 +40,38 @@ describe("buildSession", () => {
 
 describe("queue mechanics", () => {
   const q = ["a", "b", "c", "d", "e"].map((k) => ({ k, t: "quiz" as const }));
-  it("requeues three back", () => {
+  const long: Item[] = "abcdefghijkl".split("").map((k) => ({ k, t: "quiz" as const }));
+  it("requeues within a window, or at the end of a short queue", () => {
     expect(requeue(q, { k: "x", t: "quiz" }).map((x) => x.k)).toEqual(["a", "b", "c", "x", "d", "e"]);
     expect(requeue(q.slice(0, 1), { k: "x", t: "quiz" }).map((x) => x.k)).toEqual(["a", "x"]);
+    for (let s = 0; s < 20; s++) {
+      const at = requeue(long, { k: "x", t: "quiz" }, seeded(s), 2, 5).findIndex((x) => x.k === "x");
+      expect(at).toBeGreaterThanOrEqual(2);
+      expect(at).toBeLessThanOrEqual(5);
+    }
   });
-  it("misses come back, hits leave", () => {
-    expect(afterAnswer(q, true).map((x) => x.k)).toEqual(["b", "c", "d", "a", "e"]);
+  it("misses come back two to four cards later, reviews that are right leave", () => {
+    const out = afterAnswer(long, true, seeded(3));
+    const at = out.findIndex((x) => x.k === "a");
+    expect(at).toBeGreaterThanOrEqual(2);
+    expect(at).toBeLessThanOrEqual(4);
     expect(afterAnswer(q, false).map((x) => x.k)).toEqual(["b", "c", "d", "e"]);
   });
-  it("an intro becomes a quiz three cards later", () => {
-    const out = afterIntro([{ k: "n", t: "intro" }, ...q]);
-    expect(out[3]).toEqual({ k: "n", t: "quiz", fresh: true });
+  it("an intro becomes a quiz a few cards later, at a different distance each time", () => {
+    const spots = new Set([1, 2, 3, 4, 5, 6].map((s) => afterIntro([{ k: "n", t: "intro" }, ...long], seeded(s)).findIndex((x) => x.k === "n")));
+    expect(spots.size).toBeGreaterThan(1);
+    expect(afterIntro([{ k: "n", t: "intro" }, ...long], seeded(1)).find((x) => x.k === "n")).toEqual({ k: "n", t: "quiz", fresh: true });
+  });
+  it("a new card answered right once is checked once more, then leaves", () => {
+    const first = afterAnswer([{ k: "n", t: "quiz", fresh: true }, ...long], false, seeded(2));
+    const check = first.find((x) => x.k === "n");
+    expect(check).toEqual({ k: "n", t: "quiz", fresh: true, check: true });
+    expect(first.findIndex((x) => x.k === "n")).toBeGreaterThanOrEqual(5);
+    const second = afterAnswer([check!, ...long], false);
+    expect(second.some((x) => x.k === "n")).toBe(false);
+  });
+  it("counts the answers still to give", () => {
+    expect(remaining([{ k: "a", t: "intro" }, { k: "b", t: "quiz", fresh: true }, { k: "c", t: "quiz", fresh: true, check: true }, { k: "d", t: "quiz" }])).toBe(6);
   });
 });
 

@@ -20,8 +20,10 @@ export interface Settings {
   autoSpeak: boolean;
   /** What the home screen calls you; empty means no name. */
   name: string;
+  /** FSRS's target: the chance of remembering a card when it comes up. Higher means more, shorter-spaced reviews. */
+  retention: number;
 }
-export const DEFAULT_SETTINGS: Settings = { newPerDay: 10, reviewStyle: "quiz", rolloverHour: DEFAULT_ROLLOVER, uiLang: "da", autoSpeak: true, name: "" };
+export const DEFAULT_SETTINGS: Settings = { newPerDay: 10, reviewStyle: "quiz", rolloverHour: DEFAULT_ROLLOVER, uiLang: "da", autoSpeak: true, name: "", retention: 0.9 };
 
 export interface BlitzRun { at: number; score: number; misses: string[] }
 
@@ -60,7 +62,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [events, setEvents] = useState<KanjiEvent[]>([]);
   const [cards, setCards] = useState<Map<string, CardState>>(new Map());
   const [meta, setMetaState] = useState<Meta>(DEFAULT_META);
-  const f = useMemo(() => scheduler(), []);
+  const f = useMemo(() => scheduler({ requestRetention: meta.settings.retention }), [meta.settings.retention]);
   const eventsRef = useRef<KanjiEvent[]>([]);
   const cardsRef = useRef(cards);
 
@@ -70,7 +72,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const m = { ...DEFAULT_META, ...(stored as Partial<Meta>) };
       m.settings = { ...DEFAULT_SETTINGS, ...m.settings };
       eventsRef.current = evs.sort(byTime);
-      cardsRef.current = replay(eventsRef.current, { rolloverHour: m.settings.rolloverHour });
+      cardsRef.current = replay(eventsRef.current, { rolloverHour: m.settings.rolloverHour, requestRetention: m.settings.retention });
       setEvents(eventsRef.current);
       setCards(cardsRef.current);
       setMetaState(m);
@@ -90,12 +92,22 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       for (const e of [...evs].sort(byTime)) applyEvent(next, e, f, rolloverHour);
       cardsRef.current = next;
     } else {
-      cardsRef.current = replay(eventsRef.current, { rolloverHour });
+      cardsRef.current = replay(eventsRef.current, { rolloverHour, requestRetention: meta.settings.retention });
     }
     setEvents(eventsRef.current);
     setCards(cardsRef.current);
     store.append(evs).catch((e) => console.error("Kanjiskole: could not save events", e));
-  }, [f]);
+  }, [f, meta.settings.retention]);
+
+  // The schedule follows the settings: replaying the log recomputes every card, nothing is lost.
+  const { retention, rolloverHour } = meta.settings;
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (!loaded.current) { loaded.current = true; return; } // the load already replayed with these settings
+    cardsRef.current = replay(eventsRef.current, { rolloverHour, requestRetention: retention });
+    setCards(cardsRef.current);
+  }, [ready, retention, rolloverHour]);
 
   const record = useCallback((drafts: Draft[]) => {
     const now = Date.now();

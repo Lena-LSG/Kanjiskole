@@ -1,6 +1,6 @@
-// A vocabulary session: due words first, newly unlocked ones woven in. Same grades and Hvorfor? as the kanji.
+// A vocabulary session: due words in random order, newly unlocked ones woven in and checked twice. Same grades and Hvorfor? as the kanji.
 import {
-  afterAnswer, afterIntro, dueWords, explainKanjiChoice, explainWordChoice, extraNew, NEW_PER_DAY, explainReading, interleave, judgeTyped, makeWordExercise,
+  afterAnswer, afterIntro, remaining, isWordKey, practiceCards, practiceCount, dueWords, explainKanjiChoice, explainWordChoice, extraNew, NEW_PER_DAY, explainReading, interleave, judgeTyped, makeWordExercise,
   newToday, newWords, preview, toKana, wordOf, type CardState, type Explanation, type Grade, type Item, type WordExercise,
 } from "@kanjiskole/core";
 import { router, useLocalSearchParams } from "expo-router";
@@ -24,13 +24,15 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace("/words
 export default function WordsSession() {
   const { cards, events, meta, record } = useApp();
   const known = useKnown(cards);
-  const { extra: rawExtra } = useLocalSearchParams<{ extra?: string }>();
+  const { extra: rawExtra, practice } = useLocalSearchParams<{ extra?: string; practice?: string }>();
   const [q, setQ] = useState<Item[]>(() => {
     const now = Date.now();
     const roll = meta.settings.rolloverHour;
     // "5 extra new": only new words, beyond the day's allowance.
     const extra = extraNew(rawExtra);
     if (extra !== null) return interleave([], newWords(cards, data, known, extra), "quiz");
+    const old = practiceCount(practice);
+    if (old !== null) return interleave(practiceCards(cards, now, old, isWordKey, roll), [], "quiz");
     const left = Math.max(0, NEW_PER_DAY.words - newToday(events, now, roll, (k) => k.startsWith("w:")));
     return interleave(dueWords(cards, now, roll), newWords(cards, data, known, left), "quiz");
   });
@@ -51,7 +53,9 @@ export default function WordsSession() {
   }
 
   const word = wordOf(head.k, data)!;
-  const bar = <TopBar onBack={leave} progress={total ? done / total : 0} label={`${done}/${total}`} />;
+  // Misses and second checks add answers, so the bar counts what's left, not the starting size.
+  const toGo = done + remaining(q);
+  const bar = <TopBar onBack={leave} progress={toGo ? done / toGo : 0} label={`${done}/${toGo}`} />;
   if (head.t === "intro") {
     const next = () => { setQ((cur) => afterIntro(cur)); setStep((x) => x + 1); };
     return <Intro key={step} bar={bar} wordK={head.k} onDone={next} />;
