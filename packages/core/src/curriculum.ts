@@ -34,15 +34,33 @@ export interface ReadingPart {
    * readings; whole: one reading spread over several kanji (jukujikun); kana: written as it sounds. */
   kind: "plain" | "rendaku" | "sokuon" | "irregular" | "whole" | "kana";
   base?: string;
+  /** For a kanji read with one of its own readings (or a sound change of one): on (Chinese) or kun (Japanese). */
+  origin?: Origin;
 }
 
-function kindOf(kanji: string, r: string, data: KanjiData): Pick<ReadingPart, "kind" | "base"> {
+/** On readings came with the characters from Chinese; kun readings are the Japanese words the kanji was given. */
+export type Origin = "on" | "kun";
+
+/** Whether `reading` (hiragana) is one of the kanji's on or kun readings; null if it is neither. */
+export function originOf(kanji: string, reading: string, data: KanjiData): Origin | null {
+  const k = data.get(kanji);
+  if (!k) return null;
+  if (k.on.some((o) => toHira(o) === reading)) return "on";
+  if (k.kun.some((x) => x.split(".")[0]!.replace(/-/g, "") === reading)) return "kun";
+  return null;
+}
+
+function kindOf(kanji: string, r: string, data: KanjiData): Pick<ReadingPart, "kind" | "base" | "origin"> {
   const listed = data.readingsOf(kanji);
-  if (listed.includes(r)) return { kind: "plain" };
+  const withOrigin = (part: Pick<ReadingPart, "kind" | "base">, of: string) => {
+    const origin = originOf(kanji, of, data);
+    return origin ? { ...part, origin } : part;
+  };
+  if (listed.includes(r)) return withOrigin({ kind: "plain" }, r);
   const unvoiced = (UNVOICE[r[0]!] ?? r[0]) + r.slice(1);
-  if (unvoiced !== r && listed.includes(unvoiced)) return { kind: "rendaku", base: unvoiced };
+  if (unvoiced !== r && listed.includes(unvoiced)) return withOrigin({ kind: "rendaku", base: unvoiced }, unvoiced);
   const sokuonBase = r.endsWith("っ") && listed.find((l) => l.length === r.length && l.startsWith(r.slice(0, -1)) && "くきつち".includes(l.at(-1)!));
-  if (sokuonBase) return { kind: "sokuon", base: sokuonBase };
+  if (sokuonBase) return withOrigin({ kind: "sokuon", base: sokuonBase }, sokuonBase);
   return { kind: "irregular" };
 }
 
@@ -66,6 +84,50 @@ export function readingBreakdown(w: Word, data: KanjiData): ReadingPart[] {
     }
   }
   return parts;
+}
+
+/**
+ * What kind of word it is, which is what decides on or kun: "on" (kanji only, all on: 学生), "kun" (kun readings,
+ * usually with okurigana: 生きる, 手紙), "mixed" (on and kun in one word: 台所), "special" (a whole-word or irregular
+ * reading: 今日). Null for a word without kanji.
+ */
+export function wordStyle(parts: readonly ReadingPart[]): "on" | "kun" | "mixed" | "special" | null {
+  const kanji = parts.filter((p) => p.kind !== "kana");
+  if (!kanji.length) return null;
+  if (kanji.some((p) => p.kind === "whole" || p.kind === "irregular" || !p.origin)) return "special";
+  const on = kanji.filter((p) => p.origin === "on").length;
+  return on === kanji.length ? "on" : on === 0 ? "kun" : "mixed";
+}
+
+/** The reading parts with where each starts in the word's reading, for finding which kanji a sound belongs to. */
+export function partsWithOffsets(w: Word, data: KanjiData): (ReadingPart & { start: number })[] {
+  let pos = 0;
+  return readingBreakdown(w, data).map((p) => {
+    const out = { ...p, start: pos };
+    pos += p.reading.length;
+    return out;
+  });
+}
+
+/**
+ * A common word in which `kanji` is read `reading` (or a sound change of it), other than `exclude`: the evidence
+ * for "you've seen this reading, in that word". Words she can read come first.
+ */
+export function exampleWord(kanji: string, reading: string, data: KanjiData, exclude?: string, known?: ReadonlySet<string>): Word | undefined {
+  const k = data.get(kanji);
+  if (!k) return undefined;
+  let fallback: Word | undefined;
+  // An on reading is shown in a compound (学生, not 生 read せい on its own, which is a dictionary oddity).
+  const onReading = originOf(kanji, reading, data) === "on";
+  for (const w of data.wordsOf(k)) {
+    if (w.w === exclude || !w.g || (onReading && [...w.w].length === 1)) continue;
+    const p = readingBreakdown(w, data).find((x) => x.text === kanji);
+    if (!p || (p.base ?? p.reading) !== reading) continue;
+    const readable = !known || [...w.w].every((c) => c === kanji || !isKanji(c) || known.has(c));
+    if (readable) return w;
+    fallback ??= w;
+  }
+  return fallback;
 }
 
 export function wordDifficulty(w: Word, data: KanjiData): Difficulty {

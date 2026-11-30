@@ -5,7 +5,7 @@ import type { KanjiEvent } from "../src/events.ts";
 import { buildSession } from "../src/session.ts";
 import { seeded } from "../src/rng.ts";
 import { stageCounts, weakest } from "../src/stats.ts";
-import { dueWords, makeWordExercise, newWords, unlockedWords, vocabOrder, wordKey, wordOf } from "../src/vocab.ts";
+import { dueWords, makeWordExercise, newlyUnlocked, newWords, unlockedWords, vocabOrder, wordKey, wordOf } from "../src/vocab.ts";
 import { data, id, local } from "./helpers.ts";
 
 const d = data();
@@ -22,6 +22,16 @@ describe("vocabulary order and unlocking", () => {
     expect(unlockedWords(d, new Set(["時"])).map((w) => w.w)).not.toContain("時間");
     expect(unlockedWords(d, new Set(["時", "間"])).map((w) => w.w)).toContain("時間");
     expect(unlockedWords(d, new Set()).length).toBe(0);
+  });
+
+  it("newly unlocked: exactly the words the new kanji complete, in teaching order", () => {
+    const before = new Set(["時"]), after = new Set(["時", "間"]);
+    const got = newlyUnlocked(d, before, after);
+    expect(got.map((w) => w.w)).toContain("時間");
+    expect(got.every((w) => w.w.includes("間"))).toBe(true);
+    expect(newlyUnlocked(d, after, after)).toEqual([]);
+    const all = unlockedWords(d, after).filter((w) => !unlockedWords(d, before).includes(w));
+    expect(got.length).toBe(all.length);
   });
 
   it("keys never collide with kanji cards", () => {

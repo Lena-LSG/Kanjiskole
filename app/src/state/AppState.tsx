@@ -32,8 +32,10 @@ interface Meta {
   calPos: number;
   mnemonics: Record<string, string>;
   legacyDays: { day: string; newKanji: number; reviews: number }[];
+  /** The welcome screen has been answered (or skipped). People who already have progress never see it. */
+  welcomed: boolean;
 }
-const DEFAULT_META: Meta = { settings: DEFAULT_SETTINGS, blitzBest: 0, blitzRuns: [], calPos: 0, mnemonics: {}, legacyDays: [] };
+const DEFAULT_META: Meta = { settings: DEFAULT_SETTINGS, blitzBest: 0, blitzRuns: [], calPos: 0, mnemonics: {}, legacyDays: [], welcomed: false };
 
 /** An event before it has an id and a time. */
 export type Draft = KanjiEvent extends infer E ? (E extends KanjiEvent ? Omit<E, "id" | "at"> & { at?: number } : never) : never;

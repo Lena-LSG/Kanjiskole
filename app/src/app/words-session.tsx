@@ -1,6 +1,6 @@
 // A vocabulary session: due words first, newly unlocked ones woven in. Same grades and Hvorfor? as the kanji.
 import {
-  afterAnswer, afterIntro, dueWords, explainKanjiChoice, extraNew, NEW_PER_DAY, explainReading, interleave, judgeTyped, makeWordExercise,
+  afterAnswer, afterIntro, dueWords, explainKanjiChoice, explainWordChoice, extraNew, NEW_PER_DAY, explainReading, interleave, judgeTyped, makeWordExercise,
   newToday, newWords, preview, toKana, wordOf, type CardState, type Explanation, type Grade, type Item, type WordExercise,
 } from "@kanjiskole/core";
 import { router, useLocalSearchParams } from "expo-router";
@@ -119,7 +119,8 @@ function Quiz({ bar, fresh, wordK, card, onSettle }: {
   onSettle: (grade: Grade, ex: WordExercise, ok: boolean, answer: string | undefined, ms: number) => void;
 }) {
   const word = wordOf(wordK, data)!;
-  const { meta } = useApp();
+  const { meta, cards } = useApp();
+  const known = useKnown(cards);
   const [ex] = useState(() => makeWordExercise(word, card, data, Math.random, { audio: hasVoice() || hasRecording(word) }));
   useEffect(() => { if (ex.kind === "word-listen") void speakWord(word); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [start] = useState(() => Date.now());
@@ -147,14 +148,16 @@ function Quiz({ bar, fresh, wordK, card, onSettle }: {
 
   const why = useMemo((): { e?: Explanation | null; text?: string } | null => {
     if (!res || res.ok) return null;
-    if (ex.kind === "word-read" || ex.kind === "word-type") return { e: explainReading(res.answer, word, data) };
+    if (ex.kind === "word-read" || ex.kind === "word-type") return { e: explainReading(res.answer, word, data, known) };
     if (ex.kind === "word-spell") {
       const a = [...res.answer], b = [...word.w];
       const i = a.findIndex((c, j) => c !== b[j]);
-      return { e: i >= 0 ? explainKanjiChoice(a[i]!, b[i]!, data) : null, text: t.vocab.spelled(word.w, word.r) };
+      return { e: i >= 0 ? explainKanjiChoice(a[i]!, b[i]!, data, known) : null };
     }
-    return { text: t.vocab.means(word.w, word.g) };
-  }, [res, ex, word]);
+    const picked = ex.options.find((o) => o.label === res.answer);
+    const e = picked ? explainWordChoice(picked.w, word, data, ex.kind === "word-listen") : null;
+    return e ? { e } : { text: t.vocab.means(word.w, word.g) };
+  }, [res, ex, word, known]);
 
   const label = { "word-meaning": t.vocab.meaningLabel, "word-read": t.vocab.readLabel, "word-type": t.vocab.typeLabel, "word-spell": t.vocab.spellLabel, "word-listen": t.audio.listenLabel }[ex.kind];
   const q = { "word-meaning": t.vocab.meaningQ, "word-read": t.vocab.readQ, "word-type": t.vocab.typeQ, "word-spell": t.vocab.spellQ, "word-listen": t.audio.listenQ }[ex.kind];

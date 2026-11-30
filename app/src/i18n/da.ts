@@ -1,7 +1,10 @@
 // Danish UI copy. Keys, not inline strings, so English can be added later as a second dictionary.
-import type { Explanation } from "@kanjiskole/core";
+import type { Example, Explanation } from "@kanjiskole/core";
 
 const n = (x: number) => x.toLocaleString("da-DK");
+
+/** What "Hvorfor?" needs from the data to phrase an explanation: a kanji's meaning, a component's meaning. */
+export interface ExplainHelpers { m: (k: string) => string; part: (c: string) => string }
 
 export const da = {
   locale: "da-DK",
@@ -87,8 +90,23 @@ export const da = {
     packagesHelp: "Alt, hvad der ligger inde i appen. Tryk for at se licensteksten.",
     noText: "Pakken indeholder ingen licensfil; licensen er den angivne.",
   },
+  welcome: {
+    title: "Velkommen",
+    sub: "Kanjiskole lærer dig at læse japansk: kanji inde i rigtige ord, kana og ordforråd, i dit eget tempo.",
+    name: "Hvad skal jeg kalde dig? (valgfrit)",
+    where: "Hvor starter du?",
+    newTitle: "Jeg er helt ny",
+    newSub: "Start med hiragana og katakana. Kanji kommer, når kana sidder.",
+    kanaTitle: "Jeg kan kana",
+    kanaSub: "Start på de første kanji (N5), i ord du kan læse.",
+    readsTitle: "Jeg kan læse en del kanji",
+    readsSub: "Vis mig, hvad du kan: tryk på dem, du kender, så springer vi dem over.",
+    later: "Du kan altid kalibrere eller skifte spor senere. Alt bliver på din telefon.",
+  },
   tabs: { home: "Hjem", kanji: "Kanji", stats: "Statistik", blitz: "Lyntest", nav: "Hovedmenu" },
   session: {
+    unlocked: (x: number) => (x === 1 ? "1 nyt ord låst op" : `${n(x)} nye ord låst op`),
+    unlockedGo: "Se dem i ordforrådet ›",
     pause: "Pause",
     newKanji: "Ny kanji",
     newTest: "Ny · test",
@@ -116,7 +134,7 @@ export const da = {
     check: "Tjek",
     typePlaceholder: "fx jikan eller じかん",
     finishedTitle: "Færdig for nu",
-    finished: (answers: number, fresh: number) => `${n(answers)} svar i dag, ${n(fresh)} nye kanji. 済 (sumi) betyder "afsluttet".`,
+    finished: (answers: number, fresh: number) => `${n(answers)} svar i dag, ${fresh === 1 ? "1 nyt" : `${n(fresh)} nye`} kanji. 済 (sumi) betyder "afsluttet".`,
     back: "Tilbage",
     nothing: "Intet at lave lige nu.",
   },
@@ -145,40 +163,85 @@ export const da = {
     whole: (k: string, r: string) => `${k} læses ${r} som ét hele, ikke kanji for kanji.`,
     irregular: (k: string, r: string) => `${k} læses ${r} her: en særlig læsning, der hører til ordet.`,
   },
-  explain(e: Explanation, m: (k: string) => string = () => ""): { tag: string; text: string } {
+  origin: { on: "on", kun: "kun" },
+  /** Why the word's kanji take the readings they do, by kind of word. */
+  styleNote(style: "on" | "kun" | "mixed" | "special", kanji: number, okurigana: boolean): string | null {
+    if (style === "on") return kanji > 1 ? "Kanji sammen uden hiragana: on-læsninger, de kinesiske." : "Her bruger kanjiet sin on-læsning, den kinesiske.";
+    if (style === "kun") {
+      if (okurigana) return "Et japansk ord: kun-læsninger, de japanske. Hiragana efter kanjiet (okurigana) er tegnet på det.";
+      if (kanji > 1) return "Et oprindeligt japansk sammensat ord: kun-læsninger hele vejen. Det er undtagelsen fra \"kanji sammen = on\" og læres med ordet.";
+      return "Et kanji, der står alene som ord, bruger næsten altid sin kun-læsning, den japanske.";
+    }
+    if (style === "mixed") return "Ordet blander on og kun. Det er sjældent og læres med ordet.";
+    return null;
+  },
+  explain(e: Explanation, h: ExplainHelpers): { tag: string; text: string } {
+    const eg = (x?: Example) => (x ? `${x.w} (${x.r})` : "");
+    const parts = (cs: string[]) => cs.map((c) => (h.part(c) ? `${c} (${h.part(c)})` : c)).join(" + ");
     switch (e.code) {
+      case "other-reading": {
+        const like = e.correctIn ? `, ligesom i ${eg(e.correctIn)}` : "";
+        const usedAt = e.usedIn ? ` ${e.used} er rigtig i ${eg(e.usedIn)}.` : "";
+        if (e.style === "mixed") {
+          return { tag: "Blandet ord", text: `Dette ord blander on og kun, hvilket kun sker i nogle ord, så det må læres med ordet: her er ${e.kanji} ${e.correct}${like}.${usedAt}` };
+        }
+        if (e.correctOrigin === "on" && e.usedOrigin === "kun") {
+          return {
+            tag: "Kun i stedet for on",
+            text: `Du brugte kun-læsningen ${e.used}, den japanske. Men her står ${e.kanji} sammen med andre kanji uden hiragana imellem, og i den slags sammensatte ord bruger kanji næsten altid on-læsningen, den kinesiske: ${e.correct}${like}.${e.usedIn ? ` ${e.used} hører til, når ${e.kanji} står alene eller har hiragana efter sig: ${eg(e.usedIn)}.` : ""}`,
+          };
+        }
+        if (e.correctOrigin === "kun" && e.usedOrigin === "on") {
+          const onAt = e.usedIn ? ` On-læsningen ${e.used} hører til sammensatte ord som ${eg(e.usedIn)}.` : "";
+          if (e.okurigana) return { tag: "On i stedet for kun", text: `Her har ${e.kanji} hiragana efter sig (okurigana), og det er tegnet på et japansk ord med kun-læsning: ${e.correct}${like}.${onAt}` };
+          if (e.compound) return { tag: "On i stedet for kun", text: `Dette er et af de sammensatte ord, der er oprindeligt japanske og derfor bruger kun-læsninger hele vejen: ${e.kanji} er ${e.correct}${like}. Det er undtagelsen fra "kanji sammen = on", så den skal læres med ordet.${onAt}` };
+          return { tag: "On i stedet for kun", text: `Står ${e.kanji} alene som et ord, er det næsten altid kun-læsningen: ${e.correct}${like}.${onAt}` };
+        }
+        if (e.correctOrigin === "on" && e.usedOrigin === "on") {
+          return { tag: "Anden on-læsning", text: `Både ${e.used} og ${e.correct} er on-læsninger af ${e.kanji}. Tegnet kom til Japan flere gange, fra forskellige dele og perioder af Kina, og hvert ord har beholdt sin. Her er det ${e.correct}${like}.${usedAt}` };
+        }
+        if (e.correctOrigin === "kun" && e.usedOrigin === "kun") {
+          return { tag: "Anden kun-læsning", text: `Både ${e.used} og ${e.correct} er kun-læsninger af ${e.kanji}, altså forskellige japanske ord skrevet med samme tegn. Her er det ${e.correct}${like}.${usedAt}` };
+        }
+        return { tag: "Anden læsning", text: `${e.used} er en rigtig læsning af ${e.kanji}, bare ikke i dette ord, hvor den er ${e.correct}${like}.${usedAt}` };
+      }
       case "rendaku":
-        return e.missed
-          ? { tag: "Rendaku", text: `${e.kanji} bliver stemt bagerst i et sammensat ord: ${e.correct}. Du kender reglen. Du brugte den bare ikke.` }
-          : { tag: "Rendaku", text: `Ingen rendaku her: ${e.kanji} er ${e.correct}. Ikke alt bliver stemt, bare fordi det kan.` };
+        if (e.missed) return { tag: "Rendaku", text: `Når et japansk ord sættes bag et andet, bliver dets første lyd ofte stemt (k→g, s→z, t→d, h→b): ${e.base} bliver ${e.correct}. Det hedder rendaku.${e.plainIn ? ` For sig selv er det stadig ${eg(e.plainIn)}.` : ""}` };
+        if (e.blocker) return { tag: "Ingen rendaku", text: `Rendaku sker næsten aldrig, når delen allerede har en stemt lyd (Lymans lov): ${e.correct} har allerede ${e.blocker}, så ${e.kanji} forbliver ${e.correct}.` };
+        if (e.isOn) return { tag: "Ingen rendaku", text: `${e.kanji} har on-læsningen ${e.correct} her, og on-læsninger bliver sjældent stemt. Rendaku er mest noget, japanske ord (kun) gør.` };
+        return { tag: "Ingen rendaku", text: `Rendaku er almindeligt, men ikke en regel: i dette ord forbliver ${e.kanji} ${e.correct}. Det må læres med ordet.` };
       case "voicing":
-        return { tag: "Stemthed", text: `Én lyd stemt forkert. Rigtigt er ${e.correct}. Dakuten tæller.` };
+        return { tag: "Stemthed", text: `Lyden skal være ${e.shouldBeVoiced ? "stemt" : "ustemt"}${e.kanji ? `: ${e.kanji} er ${e.reading} her` : ""}, så ordet er ${e.correct}. Dakuten (゛) er forskellen på k og g, s og z, t og d, h og b, og dermed på to forskellige ord.` };
       case "long-vowel":
         return e.missed
-          ? { tag: "Lang vokal", text: "Du tabte en lang vokal. På japansk er det et andet ord, ikke en accent." }
-          : { tag: "Lang vokal", text: "Der er ingen lang vokal her. Du har lagt en til." };
+          ? { tag: "Lang vokal", text: `${e.kanji ? `${e.kanji} er ${e.reading} her, med lang vokal. ` : ""}${e.isOn ? "Mange on-læsninger ender på う eller い (こう, せい, しょう), og den lyd hører til læsningen. " : ""}En lang vokal varer et ekstra slag og giver et andet ord: おばさん er tante, おばあさん er bedstemor.` }
+          : { tag: "Lang vokal", text: `${e.kanji ? `${e.kanji} er ${e.reading} her, med kort vokal. ` : ""}Der er ingen lang vokal, og en ekstra ville give et andet ord: おばさん er tante, おばあさん er bedstemor.` };
       case "sokuon":
         return e.missed
-          ? { tag: "Lille っ", text: "Du mangler den lille っ: pausen er en del af ordet." }
-          : { tag: "Lille っ", text: "Der er ingen っ her. Pausen findes kun i dit hoved." };
+          ? { tag: "Lille っ", text: `${e.kanji && e.base ? `${e.kanji} er ${e.base}, men ${e.next ? `foran ${e.next}` : "foran næste lyd"} bliver slutningen til en lille っ: ${e.reading}. ` : ""}Det sker, når en on-læsning på く, き, つ eller ち møder en k-, s-, t- eller p-lyd (学校 がっこう, 一緒 いっしょ). っ er en kort pause, der tæller som et slag.` }
+          : { tag: "Lille っ", text: `Der er ingen っ her${e.kanji ? `: ${e.kanji} er ${e.reading} og forkortes ikke` : ""}. っ opstår kun, når en læsning på く, き, つ eller ち møder en k-, s-, t- eller p-lyd.` };
       case "small-kana":
-        return { tag: "Små kana", text: `ゃゅょ er ikke やゆよ. Rigtigt er ${e.correct}.` };
-      case "other-reading":
-        return {
-          tag: e.usedIsOn ? "On i stedet for kun" : "Kun i stedet for on",
-          text: `Du læste ${e.kanji} som ${e.used}. Det er en rigtig læsning af ${e.kanji}, bare ikke i dette ord, hvor den er ${e.correct}.`,
-        };
+        return { tag: "Små kana", text: `Rigtigt er ${e.correct}${e.kanji ? ` (${e.kanji} er ${e.reading})` : ""}. En lille ゃ, ゅ eller ょ smelter sammen med lyden foran til ét slag: きょ er "kyo". En stor や, ゆ eller よ er sit eget slag: きよ er "ki-yo".` };
+      case "whole-word":
+        return { tag: "Hele ordet", text: `${e.parts === e.word ? e.word : `${e.parts} i ${e.word}`} læses ${e.reading} som ét hele. Kanjiene står for betydningen, ikke for lydene, så det kan ikke læses tegn for tegn. Sådan et ord (jukujikun) lærer man som et ord.` };
       case "rare-reading":
         return { tag: "Sjælden læsning", text: "Den læsning findes, men ikke som svaret på dette ord. Tag den almindelige." };
       case "lookalike": {
-        const both = `${e.chosen} (${m(e.chosen)}) og ${e.target} (${m(e.target)})`;
-        const diff = e.chosenOnly.length || e.targetOnly.length
-          ? ` Forskellen: ${e.target} har ${e.targetOnly.join(" + ") || "ingen ekstra dele"}, ${e.chosen} har ${e.chosenOnly.join(" + ") || "ingen ekstra dele"}.`
-          : " Delene er de samme, så se på stregernes længde og placering.";
-        return { tag: "Forveksling", text: `${both} ligner hinanden${e.shared.length ? `: begge har ${e.shared.join(" + ")}` : ""}.${diff}` };
+        const diff = e.targetOnly.length || e.chosenOnly.length
+          ? ` Forskellen er ${e.targetOnly.length ? `${parts(e.targetOnly)} i ${e.target}` : e.target}${e.chosenOnly.length ? ` mod ${parts(e.chosenOnly)} i ${e.chosen}` : ""}.`
+          : " Delene er de samme, så forskellen er stregernes længde og placering.";
+        const seen = e.targetIn || e.chosenIn ? ` ${[e.targetIn ? `${e.target} som i ${eg(e.targetIn)}` : "", e.chosenIn ? `${e.chosen} som i ${eg(e.chosenIn)}` : ""].filter(Boolean).join(", ")}.` : "";
+        return { tag: "Forveksling", text: `${e.target} (${h.m(e.target)}) og ${e.chosen} (${h.m(e.chosen)}) ligner hinanden${e.shared.length ? `: begge har ${parts(e.shared)}` : ""}.${diff}${seen}` };
+      }
+      case "other-word": {
+        const built = e.kanji.length ? ` ${e.target.w} er bygget af ${e.kanji.map((k) => `${k} (${h.m(k)})`).join(" + ")}.` : "";
+        const shared = e.shared.length ? ` Begge ord har ${e.shared.join(" og ")}, så de er lette at blande sammen; resten af ordet skiller dem ad.` : "";
+        return e.heard
+          ? { tag: "Andet ord", text: `Du valgte ${eg(e.chosen)}, men det, der blev sagt, var ${eg(e.target)}: "${e.target.g}".${shared}` }
+          : { tag: "Andet ord", text: `"${e.chosen.g}" er ${eg(e.chosen)}. ${e.target.w} betyder "${e.target.g}".${built}${shared}` };
       }
       case "other-kanji":
-        return { tag: "Anden kanji", text: `Du valgte ${e.chosen}, som betyder "${m(e.chosen)}". ${e.target} betyder "${m(e.target)}".` };
+        return { tag: "Andet kanji", text: `Du valgte ${e.chosen} (${h.m(e.chosen)})${e.chosenIn ? `, som i ${eg(e.chosenIn)}` : ""}. Rigtigt er ${e.target} (${h.m(e.target)})${e.targetParts.length ? `, bygget af ${parts(e.targetParts)}` : ""}${e.targetIn ? `, som i ${eg(e.targetIn)}` : ""}.` };
     }
   },
   intervals(days: number) {
@@ -214,6 +277,7 @@ export const da = {
     home: "Til forsiden",
   },
   calibrate: {
+    enough: "Du har nok til at komme i gang. Stop, når du vil: du kan altid fortsætte kalibreringen senere.",
     title: "Hvilke kan du læse?",
     body: "Tryk på dem, hvor du kender betydningen og mindst én læsning. Vær ærlig: om 3–4 uger skal du selv skrive læsningen.",
     picked: (x: number, total: number) => `${n(x)} valgt · ${n(total)} kalibreret indtil nu`,
@@ -222,6 +286,8 @@ export const da = {
     done: "Du er igennem alle 2.136. Imponerende, eller også var du ikke ærlig.",
   },
   kanji: {
+    parts: "Byggesten",
+    useHint: "Brug som start på en huskeregel",
     allLevels: "Alle",
     allStages: "Alle stadier",
     search: "Kanji, læsning eller betydning",
@@ -247,6 +313,9 @@ export const da = {
   kana: {
     sections: { basic: "Grundtegn", dakuten: "Dakuten og handakuten", yoon: "Sammensatte lyde (yōon)", extended: "Udvidede, til låneord" } as Record<string, string>,
     count: (started: number, total: number) => `${n(started)}/${n(total)}`,
+    readyTitle: "Klar til de første kanji",
+    readySub: "Alle hiragana er i gang. Kanji læses i ord, og ordene bruger hiragana, så du har det, du skal bruge. Kana-repetitionerne fortsætter ved siden af.",
+    readyGo: "Start med kanji",
     tapHint: "Tryk på et tegn for at høre det og se, hvordan det går.",
     lookalikes: "Forveksles med",
     sounds: (r: string) => `udtales ${r}`,
@@ -272,8 +341,13 @@ export const da = {
     typeLabel: "Skriv",
     newKana: "Ny kana",
     isRead: (k: string, r: string) => `${k} udtales ${r}.`,
-    mixup: (a: string, ar: string, b: string, br: string) => `${a} (${ar}) og ${b} (${br}) forveksles tit. Se på strøgenes retning.`,
-    picked: (p: string, pr: string, k: string, kr: string) => `Du valgte ${p}, som udtales ${pr}. Den rigtige er ${k}: ${kr}.`,
+    mixup: (a: string, ar: string, ac: string | undefined, b: string, br: string, bc: string | undefined) =>
+      `${a} (${ar}) og ${b} (${br}) forveksles tit.${ac && bc ? ` ${a}: ${ac}. ${b}: ${bc}.` : " Se på stregernes retning."}`,
+    /** Kana sit in a grid: the consonant gives the row, the vowel the column. Say which one slipped. */
+    picked: (p: string, pr: string, k: string, kr: string, sameRow: boolean, sameVowel: boolean) =>
+      sameRow ? `${k} og ${p} er i samme række, men har forskellig vokal: ${k} er ${kr}, ${p} er ${pr}.`
+      : sameVowel ? `${k} og ${p} har samme vokal, men står i forskellige rækker (konsonanter): ${k} er ${kr}, ${p} er ${pr}.`
+      : `Du valgte ${p}, som er ${pr}. Den rigtige er ${k}: ${kr}.`,
     placeholder: "fx shi",
     done: "Alle kana er i gang. Nu er det repetition, der tæller.",
     chart: "Oversigt",

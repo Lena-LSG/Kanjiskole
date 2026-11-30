@@ -231,3 +231,21 @@ Lena: the tracks worked, but couldn't show progress or their full lists, and onl
 - **Releases**: tag `vX.Y.Z` with notes in `docs/releases/`. The workflow checks the tag against `app.json`, copies
   the EAS APK onto the release with its SHA-256 (EAS links expire), and attaches the web build and the notices.
   Android `versionCode` = major·10000 + minor·100 + patch.
+
+## 2026-11-30 — 1.1.0: explanations that explain, a gentler start
+
+From a review by another Claude session, checked against the code: calibration was already batched and optional,
+misses already came back within the session, and "Hvorfor?" already classified slips. What was missing: a first-run
+path, and explanations that said *why*. Lena: "'You picked this, but it's read as this' explains nothing."
+
+- **Explanations carry evidence**: each part is labelled on/kun (`originOf`), the word's kind decides the rule
+  (`wordStyle`: all-on compound, kun word with or without okurigana, mixed, whole-word), and `exampleWord` finds a word
+  where her reading is right and one with the right reading, readable words first, on readings only in compounds.
+  New slip types: sokuon from an unshortened reading (学校 がくこう), rendaku where the voiced form is only a suffix
+  (棚 -だな), whole-word readings, and wrong word picks. The app phrases the facts; component and kana-shape names are
+  hand-written tables in both languages (`i18n/radicals.ts`, `i18n/kanaCues.ts`), with a test for coverage.
+- **Mnemonics are shown after the answer, never on the question**: in a meaning question a hint would give the answer
+  away. Building blocks come from KRADFILE, which we already ship; ready-made mnemonic sets (KanjiDamage, WaniKani,
+  Heisig) aren't freely licensed.
+- **Not done, on purpose**: streak rescue prompts (the game mechanics the app exists to avoid), interest-based word
+  lists (needs topic tags we haven't verified in the data), kana drills inside kanji sessions (later).

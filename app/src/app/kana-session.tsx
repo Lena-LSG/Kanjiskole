@@ -10,11 +10,15 @@ import { Screen } from "@/components/Screen";
 import { TopBar } from "@/components/TopBar";
 import { Card, Ghost, Group, J, LinkButton, Primary, T } from "@/components/ui";
 import { t } from "@/i18n";
+import { KANA_CUES } from "@/i18n/kanaCues";
 import { useKeys } from "@/lib/useKeys";
 import { hasVoice, say, useJapaneseVoice } from "@/lib/speech";
 import { SpeakButton } from "@/components/SpeakButton";
 import { useApp } from "@/state/AppState";
 import { C, R } from "@/theme";
+
+/** What sets a look-alike kana apart, in the UI language. */
+const cue = (k: string): string | undefined => KANA_CUES[t.locale.startsWith("da") ? "da" : "en"][k];
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace("/kana"));
 
@@ -181,8 +185,8 @@ function Quiz({ bar, fresh, itemK, card, onSettle }: {
               <T v="bold" size={14} color={C.onNavyMuted} style={{ letterSpacing: 0.5 }}>{t.why.toUpperCase()}</T>
               <T size={17} style={{ lineHeight: 25 }}>
                 {!picked ? t.kana.isRead(item.k, item.r)
-                  : areConfusable(item.k, picked.k) ? t.kana.mixup(item.k, item.r, picked.k, picked.r)
-                  : t.kana.picked(picked.k, picked.r, item.k, item.r)}
+                  : areConfusable(item.k, picked.k) ? t.kana.mixup(item.k, item.r, cue(item.k), picked.k, picked.r, cue(picked.k))
+                  : t.kana.picked(picked.k, picked.r, item.k, item.r, picked.row === item.row, picked.r.at(-1) === item.r.at(-1) && picked.row !== item.row)}
               </T>
             </Card>
           ) : null}

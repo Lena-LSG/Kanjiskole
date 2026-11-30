@@ -3,6 +3,31 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-11-30
+
+Explanations that explain, and a gentler start.
+
+### Added
+- **"Why?" says why.** Every reading is labelled on or kun, with the rule that decides it (kanji together without
+  hiragana take on readings; okurigana marks a kun word; a kanji alone takes its kun reading; native compounds are
+  the exception). A wrong reading names a word where *your* reading is right (国 くに) and one with the right reading
+  (外国 がいこく). Rendaku explains the voicing and when it doesn't happen (Lyman's law, on readings); the small っ
+  says which reading shrinks before which sound; long vowels and small kana are tied to their kanji; whole-word
+  readings (今日, 大人) are named as such.
+- Look-alike kanji say which component differs and what it means (待 has 彳 step, 侍 has 亻 person), with a word for
+  each. A wrong word in vocabulary names the word you picked and the kanji the two share.
+- Look-alike kana say what tells them apart (シ: dots on the left, stroke rising; ツ: dots on top, stroke falling);
+  other kana slips say whether the row or the vowel was off.
+- **Welcome screen** on first launch: language, an optional name, and where to start (brand new → kana, knows kana →
+  N5, reads some kanji → calibration). Calibration says when you have enough to start.
+- **"Ready for your first kanji"** on the kana screen once every hiragana is under way.
+- **Words unlocked**: the end of a session (and each calibration batch) shows the words you can now read.
+- **Building blocks** for new kanji (氵 water + 口 mouth + 厶 private → 治): on the introduction, after answers while a
+  kanji is new or missed, and as a starting point for your own mnemonic on the kanji page.
+
+### Fixed
+- "1 nye kanji" now reads "1 nyt kanji".
+
 ## [1.0.0] - 2026-11-13
 
 The first release: a complete reading trainer for kanji, kana and vocabulary on Android and the web.
@@ -29,4 +54,5 @@ The first release: a complete reading trainer for kanji, kana and vocabulary on 
 ### Licence
 - Kanjiskole's code is GPL-3.0-only. Data under CC BY-SA 4.0 / 3.0 and CC BY 4.0 as credited in `CREDITS.md`.
 
+[1.1.0]: https://github.com/Lena-LSG/Kanjiskole/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Lena-LSG/Kanjiskole/releases/tag/v1.0.0

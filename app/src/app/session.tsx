@@ -1,6 +1,6 @@
 // A study session: reviews oldest-first with new kanji woven in, misses requeued three cards back.
 import {
-  afterAnswer, afterIntro, buildSession, extraNew, explainKanjiChoice, explainReading, judgeTyped, makeExercise, newToday,
+  afterAnswer, afterIntro, buildSession, extraNew, newlyUnlocked, explainKanjiChoice, explainReading, judgeTyped, makeExercise, newToday,
   planFor, preferredKind, preview, toKana, type CardState, type Exercise, type ExerciseKind, type Explanation, type Grade,
   type Item, type Option, type Verdict, type Word,
 } from "@kanjiskole/core";
@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { AnswerPanel, Marked } from "@/components/AnswerPanel";
+import { MnemonicNote } from "@/components/Mnemonic";
 import { Screen } from "@/components/Screen";
 import { TopBar } from "@/components/TopBar";
 import { Explain } from "@/components/Explain";
@@ -42,6 +43,7 @@ export default function Session() {
   const [failed] = useState(() => new Set<string>());
   const [answers, setAnswers] = useState(0);
   const known = useKnown(cards);
+  const [knownAtStart] = useState(known); // what she could read before this session, for "words unlocked"
   const head = q[0];
 
   const settle = (item: Item, s: Settle) => {
@@ -54,7 +56,7 @@ export default function Session() {
     setStep((x) => x + 1);
   };
 
-  if (!head) return <Finished answers={answers} fresh={newToday(events, now, meta.settings.rolloverHour, isKanjiKey)} empty={total === 0} />;
+  if (!head) return <Finished answers={answers} fresh={newToday(events, now, meta.settings.rolloverHour, isKanjiKey)} empty={total === 0} unlocked={newlyUnlocked(data, knownAtStart, known)} />;
 
   const kanji = data.get(head.k)!;
   const card = cards.get(head.k);
@@ -91,6 +93,7 @@ function Intro({ bar, kanji, onDone }: { bar: React.ReactNode; kanji: NonNullabl
       <Chips a={t.session.newKanji} b={kanji.j ? `N${kanji.j}` : "jōyō"} />
       <View style={{ alignItems: "center", paddingVertical: 8 }}><KanjiSquare k={kanji.k} size={180} /></View>
       <AnswerPanel kanji={kanji} />
+      <MnemonicNote k={kanji.k} />
       <Primary label={t.session.gotIt} onPress={onDone} />
       <Keys text={t.session.keysIntro} />
     </Screen>
@@ -122,6 +125,7 @@ function Flash({ bar, status, kanjiK, card, known, onSettle }: { bar: React.Reac
       </Card>
       {shown ? (
         <>
+          <MnemonicNote k={kanji.k} card={card} />
           <AnswerPanel kanji={kanji} focus={word} />
           <View style={{ flexDirection: "row", gap: 8 }}>
             {([1, 2, 3, 4] as Grade[]).map((g) => (
@@ -192,11 +196,11 @@ function Quiz({ bar, status, kanjiK, card, known, onSettle }: { bar: React.React
 
   const why: Explanation | null = useMemo(() => {
     if (!res || res.ok) return null;
-    if (ex.kind === "read" && res.chosen) return explainReading(res.chosen.label, ex.word, data);
-    if (ex.kind === "type" && res.verdict) return explainReading(res.verdict.got, ex.word, data);
-    if (res.chosen?.k) return explainKanjiChoice(res.chosen.k, kanji.k, data);
+    if (ex.kind === "read" && res.chosen) return explainReading(res.chosen.label, ex.word, data, known);
+    if (ex.kind === "type" && res.verdict) return explainReading(res.verdict.got, ex.word, data, known);
+    if (res.chosen?.k) return explainKanjiChoice(res.chosen.k, kanji.k, data, known);
     return null;
-  }, [res, ex, kanji.k]);
+  }, [res, ex, kanji.k, known]);
 
   const kind = t.kinds[ex.kind];
   return (
@@ -259,6 +263,7 @@ function Quiz({ bar, status, kanjiK, card, known, onSettle }: { bar: React.React
           </View>
           {res.verdict?.how === "alternative" && word ? <T size={15} color={C.muted}>{t.session.alsoRight(word.r)}</T> : null}
           {!res.ok ? <Explain e={why} word={ex.kind === "read" || ex.kind === "type" || ex.kind === "fill" ? word : undefined} /> : null}
+          <MnemonicNote k={kanji.k} card={card} missed={!res.ok} />
           <AnswerPanel kanji={kanji} focus={word} />
           {res.ok ? (
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -311,14 +316,32 @@ function Prompt({ ex }: { ex: Exercise }) {
   );
 }
 
-function Finished({ answers, fresh, empty }: { answers: number; fresh: number; empty: boolean }) {
+function Finished({ answers, fresh, empty, unlocked }: { answers: number; fresh: number; empty: boolean; unlocked: Word[] }) {
   useKeys((k) => { if (k === "Enter" || k === "Escape") leave(); });
   return (
     <Screen style={{ justifyContent: "center", alignItems: "center", flex: 1 }}>
       <J size={120} style={{ lineHeight: 140 }}>済</J>
       <T v="black" size={30}>{t.session.finishedTitle}</T>
       <T size={16} color={C.muted} style={{ textAlign: "center" }}>{empty ? t.session.nothing : t.session.finished(answers, fresh)}</T>
+      {unlocked.length ? <Unlocked words={unlocked} /> : null}
       <Primary label={t.session.back} onPress={leave} style={{ alignSelf: "stretch", marginTop: 12 }} />
     </Screen>
+  );
+}
+
+/** "3 new words unlocked": the honest reward, since each one is a word she can now read. */
+function Unlocked({ words }: { words: Word[] }) {
+  return (
+    <Card navy style={{ alignSelf: "stretch", gap: 10, marginTop: 8 }}>
+      <T v="black" size={20}>{t.session.unlocked(words.length)}</T>
+      {words.slice(0, 4).map((w) => (
+        <View key={w.w} style={{ flexDirection: "row", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+          <J size={22}>{w.w}</J>
+          <J size={15} color={C.highlight}>{w.r}</J>
+          <T size={14} color={C.onNavyMuted} style={{ flex: 1 }} numberOfLines={1}>{w.g}</T>
+        </View>
+      ))}
+      <LinkButton label={t.session.unlockedGo} onPress={() => router.replace("/words")} style={{ alignSelf: "flex-start" }} />
+    </Card>
   );
 }
