@@ -154,7 +154,7 @@ export default function Stats() {
 
           <Panel title={t.stats.weekly} right={t.stats.weeks12}>
             {weekly.some((x) => x !== null)
-              ? <LineChart values={weekly.map((x) => (x === null ? null : x * 100))} min={40} max={100} label={weekly.map((x, i) => `${i + 1}: ${x === null ? "–" : pct(x)}`).join(", ")} format={(n) => `${Math.round(n)} %`} />
+              ? <LineChart values={weekly.map((x) => (x === null ? null : x * 100))} min={Math.min(40, Math.floor(Math.min(...weekly.filter((x): x is number => x !== null)) * 10) * 10)} max={100} label={weekly.map((x, i) => `${i + 1}: ${x === null ? "–" : pct(x)}`).join(", ")} format={(n) => `${Math.round(n)} %`} />
               : <T size={15} color={C.muted}>{t.stats.none}</T>}
           </Panel>
 

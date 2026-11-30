@@ -112,7 +112,8 @@ function Flash({ bar, status, kanjiK, card, known, onSettle }: { bar: React.Reac
   const [word] = useState(() => planFor(kanji, card, data, known).words[0]);
   const [shown, setShown] = useState(false);
   const [start] = useState(() => Date.now());
-  const pv = useMemo(() => preview(card, start), [card, start]);
+  const { retention } = useApp().meta.settings; // the intervals shown must be the ones the schedule will use
+  const pv = useMemo(() => preview(card, start, { requestRetention: retention }), [card, start, retention]);
   const go = (g: Grade) => onSettle({ grade: g, ex: "flash", ok: g > 1, word: word?.w, ms: Date.now() - start });
   useKeys((k, e) => {
     if (k === " " || k === "Enter") { e.preventDefault(); setShown(true); }
@@ -170,7 +171,8 @@ function Quiz({ bar, status, kanjiK, card, known, onSettle }: { bar: React.React
   const [start] = useState(() => Date.now());
   const [res, setRes] = useState<Result | null>(null);
   const [typed, setTyped] = useState("");
-  const pv = useMemo(() => preview(card, start), [card, start]);
+  const { retention } = useApp().meta.settings; // the intervals shown must be the ones the schedule will use
+  const pv = useMemo(() => preview(card, start, { requestRetention: retention }), [card, start, retention]);
   const [right] = useState(() => t.session.right[Math.floor(Math.random() * t.session.right.length)]!);
 
   const answerText = res?.verdict?.got ?? res?.chosen?.label;

@@ -82,7 +82,8 @@ export function interleave(due: readonly string[], news: readonly string[], styl
     if ((i + 1) % every === 0 && ni < news.length) q.push({ k: news[ni++]!, t: intro });
   });
   while (ni < news.length) q.push({ k: news[ni++]!, t: intro });
-  return q;
+  // In flashcard style there is no intro step to mark a card new, so mark it here: it still gets its second check.
+  return style === "quiz" ? q : q.map((x) => (news.includes(x.k) ? { ...x, fresh: true } : x));
 }
 
 export function buildSession(cards: Map<string, CardState>, data: KanjiData, opts: SessionOptions & { rng?: Rng }): Item[] {

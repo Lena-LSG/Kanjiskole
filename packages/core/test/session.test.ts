@@ -24,6 +24,13 @@ describe("buildSession", () => {
     expect(orders.size).toBeGreaterThan(1);
   });
 
+  it("flash style marks new cards fresh, so they still get their second check", () => {
+    const q = buildSession(cards, d, { now, newLimit: 2, style: "flash", rng: seeded(4) });
+    const news = new Set(d.kanji.slice(8, 10).map((k) => k.k));
+    expect(q.filter((x) => news.has(x.k)).every((x) => x.fresh)).toBe(true);
+    expect(q.filter((x) => !news.has(x.k)).some((x) => x.fresh)).toBe(false);
+  });
+
   it("uses flashcards for everything in flash style", () => {
     expect(new Set(buildSession(cards, d, { now, newLimit: 2, style: "flash" }).map((x) => x.t))).toEqual(new Set(["flash"]));
   });

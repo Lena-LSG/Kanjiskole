@@ -109,7 +109,8 @@ function Quiz({ bar, fresh, itemK, card, onSettle }: {
   const [start] = useState(() => Date.now());
   const [res, setRes] = useState<{ ok: boolean; answer: string; at: number } | null>(null);
   const [typed, setTyped] = useState("");
-  const pv = useMemo(() => preview(card, start), [card, start]);
+  const { retention } = useApp().meta.settings; // the intervals shown must be the ones the schedule will use
+  const pv = useMemo(() => preview(card, start, { requestRetention: retention }), [card, start, retention]);
   const [right] = useState(() => t.session.right[Math.floor(Math.random() * t.session.right.length)]!);
 
   const go = (g: Grade, ok = res?.ok ?? false) => onSettle(g, ex, ok, res?.answer, (res?.at ?? Date.now()) - start);
