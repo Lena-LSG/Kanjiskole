@@ -3,6 +3,12 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+- cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh; Windows-only, build tooling) and ws 7.5.14 / 8.23.1
+  (GHSA-37g9-w4hg-h9qr; the dev server and Metro, not the app). Security fixes now skip the two-week wait.
+
 ## [1.1.0] - 2026-11-30
 
 Explanations that explain, more practice, new statistics, and updates that never lose data.
