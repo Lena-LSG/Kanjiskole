@@ -25,6 +25,7 @@ function Gate() {
       <Stack.Screen name="session" options={{ gestureEnabled: false }} />
       <Stack.Screen name="blitz" options={{ gestureEnabled: false }} />
       <Stack.Screen name="calibrate" />
+      <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
       <Stack.Screen name="kana" />
       <Stack.Screen name="words" />
       <Stack.Screen name="words-session" options={{ gestureEnabled: false }} />

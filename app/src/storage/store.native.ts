@@ -1,27 +1,55 @@
-// SQLite on the device.
-import type { KanjiEvent } from "@kanjiskole/core";
+// SQLite on the device. The schema is versioned (migrations.ts) and reading is tolerant: a damaged row is skipped and
+// reported, never fatal, so an update or a bad write can't make a history look lost.
+import { isUsableEvent, type KanjiEvent } from "@kanjiskole/core";
 import * as SQLite from "expo-sqlite";
+import { SQLITE_STEPS, SQLITE_VERSION } from "./migrations";
 import type { Store } from "./types";
 
 let db: Promise<SQLite.SQLiteDatabase> | undefined;
 
+/** Runs the steps this database hasn't had yet, each in its own transaction with its version bump. */
+async function migrate(d: SQLite.SQLiteDatabase) {
+  const row = await d.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
+  const from = row?.user_version ?? 0;
+  if (from > SQLITE_VERSION) {
+    // Written by a newer version (a downgrade): leave the schema alone; additive steps keep it readable.
+    console.warn(`Kanjiskole: database is version ${from}, this app knows ${SQLITE_VERSION}`);
+    return;
+  }
+  for (let v = from; v < SQLITE_VERSION; v++) {
+    await d.withTransactionAsync(async () => {
+      await d.execAsync(SQLITE_STEPS[v]!);
+      await d.execAsync(`PRAGMA user_version = ${v + 1}`);
+    });
+  }
+}
+
 function open() {
   db ??= SQLite.openDatabaseAsync("kanjiskole.db").then(async (d) => {
-    await d.execAsync(`
-      PRAGMA journal_mode = WAL;
-      CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY NOT NULL, at INTEGER NOT NULL, k TEXT NOT NULL, json TEXT NOT NULL, synced INTEGER NOT NULL DEFAULT 0);
-      CREATE INDEX IF NOT EXISTS events_at ON events (at);
-      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL);
-    `);
+    await d.execAsync("PRAGMA journal_mode = WAL;");
+    await migrate(d);
     return d;
   });
   return db;
 }
 
+/** JSON.parse that returns undefined instead of throwing. */
+function parse(json: string): unknown {
+  try { return JSON.parse(json); } catch { return undefined; }
+}
+
 export const store: Store = {
   async loadEvents() {
-    const rows = await (await open()).getAllAsync<{ json: string }>("SELECT json FROM events ORDER BY at, id");
-    return rows.map((r) => JSON.parse(r.json) as KanjiEvent);
+    const rows = await (await open()).getAllAsync<{ id: string; json: string }>("SELECT id, json FROM events ORDER BY at, id");
+    const events: KanjiEvent[] = [];
+    let skipped = 0;
+    for (const r of rows) {
+      const e = parse(r.json);
+      if (isUsableEvent(e)) events.push(e);
+      else skipped++;
+    }
+    if (skipped) console.warn(`Kanjiskole: skipped ${skipped} unreadable event(s); they stay stored`);
+    return events;
   },
   async append(events) {
     const d = await open();
@@ -33,13 +61,14 @@ export const store: Store = {
   },
   async getMeta<T>(key: string) {
     const row = await (await open()).getFirstAsync<{ json: string }>("SELECT json FROM meta WHERE key = ?", key);
-    return row ? (JSON.parse(row.json) as T) : undefined;
+    return row ? (parse(row.json) as T | undefined) : undefined;
   },
   async setMeta(key, value) {
     await (await open()).runAsync("INSERT OR REPLACE INTO meta (key, json) VALUES (?, ?)", key, JSON.stringify(value));
   },
   async allMeta() {
     const rows = await (await open()).getAllAsync<{ key: string; json: string }>("SELECT key, json FROM meta");
-    return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.json)]));
+    // A damaged setting falls back to its default (AppState merges defaults), it doesn't stop the app opening.
+    return Object.fromEntries(rows.flatMap((r) => { const v = parse(r.json); return v === undefined ? [] : [[r.key, v]]; }));
   },
 };

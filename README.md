@@ -49,7 +49,8 @@ recordings cover the 4,497 most common words either way.
 ## Privacy
 
 Progress is stored only on the device (SQLite on Android, IndexedDB in the browser) and leaves it only when you
-export it. The app's one network request is for pronunciation recordings from Kanji alive, downloaded the first
+export it. Updates install over the old version and keep everything: the schema only ever grows, and a release
+can't change what Android needs to accept the update (`npm run check:release`). The app's one network request is for pronunciation recordings from Kanji alive, downloaded the first
 time a word is played; on the web, fonts come from Google Fonts. Android permissions: internet only. Details:
 [SECURITY.md](SECURITY.md).
 

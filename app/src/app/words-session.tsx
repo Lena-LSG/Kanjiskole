@@ -1,6 +1,6 @@
-// A vocabulary session: due words first, newly unlocked ones woven in. Same grades and Hvorfor? as the kanji.
+// A vocabulary session: due words in random order, newly unlocked ones woven in and checked twice. Same grades and Hvorfor? as the kanji.
 import {
-  afterAnswer, afterIntro, dueWords, explainKanjiChoice, extraNew, NEW_PER_DAY, explainReading, interleave, judgeTyped, makeWordExercise,
+  afterAnswer, afterIntro, remaining, isWordKey, practiceCards, practiceCount, dueWords, explainKanjiChoice, explainWordChoice, extraNew, NEW_PER_DAY, explainReading, interleave, judgeTyped, makeWordExercise,
   newToday, newWords, preview, toKana, wordOf, type CardState, type Explanation, type Grade, type Item, type WordExercise,
 } from "@kanjiskole/core";
 import { router, useLocalSearchParams } from "expo-router";
@@ -24,13 +24,15 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace("/words
 export default function WordsSession() {
   const { cards, events, meta, record } = useApp();
   const known = useKnown(cards);
-  const { extra: rawExtra } = useLocalSearchParams<{ extra?: string }>();
+  const { extra: rawExtra, practice } = useLocalSearchParams<{ extra?: string; practice?: string }>();
   const [q, setQ] = useState<Item[]>(() => {
     const now = Date.now();
     const roll = meta.settings.rolloverHour;
     // "5 extra new": only new words, beyond the day's allowance.
     const extra = extraNew(rawExtra);
     if (extra !== null) return interleave([], newWords(cards, data, known, extra), "quiz");
+    const old = practiceCount(practice);
+    if (old !== null) return interleave(practiceCards(cards, now, old, isWordKey, roll), [], "quiz");
     const left = Math.max(0, NEW_PER_DAY.words - newToday(events, now, roll, (k) => k.startsWith("w:")));
     return interleave(dueWords(cards, now, roll), newWords(cards, data, known, left), "quiz");
   });
@@ -51,7 +53,9 @@ export default function WordsSession() {
   }
 
   const word = wordOf(head.k, data)!;
-  const bar = <TopBar onBack={leave} progress={total ? done / total : 0} label={`${done}/${total}`} />;
+  // Misses and second checks add answers, so the bar counts what's left, not the starting size.
+  const toGo = done + remaining(q);
+  const bar = <TopBar onBack={leave} progress={toGo ? done / toGo : 0} label={`${done}/${toGo}`} />;
   if (head.t === "intro") {
     const next = () => { setQ((cur) => afterIntro(cur)); setStep((x) => x + 1); };
     return <Intro key={step} bar={bar} wordK={head.k} onDone={next} />;
@@ -119,13 +123,15 @@ function Quiz({ bar, fresh, wordK, card, onSettle }: {
   onSettle: (grade: Grade, ex: WordExercise, ok: boolean, answer: string | undefined, ms: number) => void;
 }) {
   const word = wordOf(wordK, data)!;
-  const { meta } = useApp();
+  const { meta, cards } = useApp();
+  const known = useKnown(cards);
   const [ex] = useState(() => makeWordExercise(word, card, data, Math.random, { audio: hasVoice() || hasRecording(word) }));
   useEffect(() => { if (ex.kind === "word-listen") void speakWord(word); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [start] = useState(() => Date.now());
   const [res, setRes] = useState<{ ok: boolean; answer: string; at: number; alt?: boolean } | null>(null);
   const [typed, setTyped] = useState("");
-  const pv = useMemo(() => preview(card, start), [card, start]);
+  const { retention } = useApp().meta.settings; // the intervals shown must be the ones the schedule will use
+  const pv = useMemo(() => preview(card, start, { requestRetention: retention }), [card, start, retention]);
   const [right] = useState(() => t.session.right[Math.floor(Math.random() * t.session.right.length)]!);
 
   const go = (g: Grade, ok = res?.ok ?? false) => onSettle(g, ex, ok, res?.answer, (res?.at ?? Date.now()) - start);
@@ -147,14 +153,16 @@ function Quiz({ bar, fresh, wordK, card, onSettle }: {
 
   const why = useMemo((): { e?: Explanation | null; text?: string } | null => {
     if (!res || res.ok) return null;
-    if (ex.kind === "word-read" || ex.kind === "word-type") return { e: explainReading(res.answer, word, data) };
+    if (ex.kind === "word-read" || ex.kind === "word-type") return { e: explainReading(res.answer, word, data, known) };
     if (ex.kind === "word-spell") {
       const a = [...res.answer], b = [...word.w];
       const i = a.findIndex((c, j) => c !== b[j]);
-      return { e: i >= 0 ? explainKanjiChoice(a[i]!, b[i]!, data) : null, text: t.vocab.spelled(word.w, word.r) };
+      return { e: i >= 0 ? explainKanjiChoice(a[i]!, b[i]!, data, known) : null };
     }
-    return { text: t.vocab.means(word.w, word.g) };
-  }, [res, ex, word]);
+    const picked = ex.options.find((o) => o.label === res.answer);
+    const e = picked ? explainWordChoice(picked.w, word, data, ex.kind === "word-listen") : null;
+    return e ? { e } : { text: t.vocab.means(word.w, word.g) };
+  }, [res, ex, word, known]);
 
   const label = { "word-meaning": t.vocab.meaningLabel, "word-read": t.vocab.readLabel, "word-type": t.vocab.typeLabel, "word-spell": t.vocab.spellLabel, "word-listen": t.audio.listenLabel }[ex.kind];
   const q = { "word-meaning": t.vocab.meaningQ, "word-read": t.vocab.readQ, "word-type": t.vocab.typeQ, "word-spell": t.vocab.spellQ, "word-listen": t.audio.listenQ }[ex.kind];

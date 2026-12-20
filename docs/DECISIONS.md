@@ -231,3 +231,45 @@ Lena: the tracks worked, but couldn't show progress or their full lists, and onl
 - **Releases**: tag `vX.Y.Z` with notes in `docs/releases/`. The workflow checks the tag against `app.json`, copies
   the EAS APK onto the release with its SHA-256 (EAS links expire), and attaches the web build and the notices.
   Android `versionCode` = major·10000 + minor·100 + patch.
+
+## 2026-11-30 — 1.1.0: explanations that explain, a gentler start
+
+From a review by another Claude session, checked against the code: calibration was already batched and optional,
+misses already came back within the session, and "Hvorfor?" already classified slips. What was missing: a first-run
+path, and explanations that said *why*. Lena: "'You picked this, but it's read as this' explains nothing."
+
+- **Explanations carry evidence**: each part is labelled on/kun (`originOf`), the word's kind decides the rule
+  (`wordStyle`: all-on compound, kun word with or without okurigana, mixed, whole-word), and `exampleWord` finds a word
+  where her reading is right and one with the right reading, readable words first, on readings only in compounds.
+  New slip types: sokuon from an unshortened reading (学校 がくこう), rendaku where the voiced form is only a suffix
+  (棚 -だな), whole-word readings, and wrong word picks. The app phrases the facts; component and kana-shape names are
+  hand-written tables in both languages (`i18n/radicals.ts`, `i18n/kanaCues.ts`), with a test for coverage.
+- **Mnemonics are shown after the answer, never on the question**: in a meaning question a hint would give the answer
+  away. Building blocks come from KRADFILE, which we already ship; ready-made mnemonic sets (KanjiDamage, WaniKani,
+  Heisig) aren't freely licensed.
+- **Not done, on purpose**: streak rescue prompts (the game mechanics the app exists to avoid), interest-based word
+  lists (needs topic tags we haven't verified in the data), kana drills inside kanji sessions (later).
+
+- **Order and amount of practice** (Lena: "the questions are in the exact same order"; "the old needs practice too").
+  The queue was deterministic: reviews sorted by due date (so cards learned together came back in learning order) and
+  every quiz exactly three cards after its intro. Now reviews are shuffled, gaps are random (2–5 after an intro, 2–4
+  after a miss), and a new card is checked a second time 5–9 cards after its first right answer (a learning step inside
+  the session; FSRS's first interval is still its own, about three days). More practice is the learner's choice, not
+  a hidden default: a *Reviews* setting maps to FSRS request retention (0.85/0.90/0.95) and replays the log so every
+  card is rescheduled; *Practise 10 old* takes the started, not-yet-due cards with the lowest retrievability. FSRS
+  handles early reviews (stability grows less), so practice never breaks the schedule.
+
+## 2026-11-30 — Updates never lose data
+
+Lena: "make sure the app can be updated without losing a user's data". What could lose it, and what guards it now:
+
+| Risk | Guard |
+|---|---|
+| A different signing key or package id: Android refuses the update, the only way on is uninstalling (data gone) | The key lives in EAS and never changes; `npm run check:release` (CI) fails if the package id changes or a profile switches to local credentials |
+| A versionCode that doesn't rise: the update is refused | versionCode = major·10000 + minor·100 + patch, enforced by the same check |
+| One damaged row (or an event a newer version wrote) made loading throw, so the app opened empty: the data was still there but looked lost | Rows are parsed one by one; `isUsableEvent` skips what this version can't use, `replay` never throws on it, and the row stays stored for a version that understands it. Damaged settings fall back to defaults |
+| No schema version, so a future schema change had no safe path | `app/src/storage/migrations.ts`: `PRAGMA user_version` / IndexedDB version, append-only additive steps. Tests run the real SQL on `node:sqlite`, upgrade a 1.0.0 database with data in place, forbid DROP/DELETE/rename, and pin the hash of every shipped step |
+| The browser evicting IndexedDB under storage pressure | `navigator.storage.persist()` |
+| The database file being renamed | Checked by `check:release` |
+
+Beyond the app: Android Auto Backup stays on (S13), and the JSON export is the user's own copy.

@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run audit
       - run: npm run check:native
+      - run: npm run check:release
       - run: npm run notices -- --check
       - run: npm run typecheck
       - run: npm run lint

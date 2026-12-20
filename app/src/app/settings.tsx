@@ -72,6 +72,10 @@ export default function Settings() {
         <T v="bold" size={17} style={{ marginTop: 8 }}>{t.settings.style}</T>
         <Segmented options={[["quiz", t.settings.quiz], ["flash", t.settings.flash]]} value={meta.settings.reviewStyle}
           onChange={(v) => setMeta("settings", { ...meta.settings, reviewStyle: v })} />
+        <T v="bold" size={17} style={{ marginTop: 8 }}>{t.settings.reviews}</T>
+        <Segmented options={[[0.85, t.settings.reviewsFew], [0.9, t.settings.reviewsNormal], [0.95, t.settings.reviewsMany]] as [number, string][]}
+          value={meta.settings.retention} onChange={(v) => setMeta("settings", { ...meta.settings, retention: v })} />
+        <T size={14} color={C.muted} style={{ lineHeight: 20 }}>{t.settings.reviewsHelp(meta.settings.retention)}</T>
         <T v="bold" size={17} style={{ marginTop: 8 }}>{t.settings.name}</T>
         <TextInput value={meta.settings.name} onChangeText={(v) => setMeta("settings", { ...meta.settings, name: v.slice(0, 40) })}
           placeholder={t.settings.namePlaceholder} placeholderTextColor={C.faint} accessibilityLabel={t.settings.name} autoCorrect={false}

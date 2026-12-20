@@ -23,7 +23,8 @@ CI also runs the audit, the native-module and notices checks, both bundles, the 
 - **Logic goes in `packages/core`** with tests; the app only renders it and wires up storage.
 - **Both languages**: every UI string exists in Danish and English (`app/src/i18n/`). English is typed against
   Danish, so a missing key is a compile error.
-- **Dependencies**: exact versions, at least two weeks old, and native modules at the versions the Expo SDK lists
+- **Dependencies**: exact versions, at least two weeks old (security fixes excepted: taken at once, after checking
+  the publisher and the diff), and native modules at the versions the Expo SDK lists
   (`npm run check:native`). Lifecycle scripts stay disabled.
 - **Data** is generated (`npm run data`), never edited by hand.
 - **Decisions** that change behaviour or architecture get a short entry in `docs/DECISIONS.md`.

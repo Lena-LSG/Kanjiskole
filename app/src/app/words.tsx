@@ -79,6 +79,7 @@ export default function Words() {
 
   const start = () => router.push("/words-session");
   const extra = () => router.push({ pathname: "/words-session", params: { extra: "5" } });
+  const practise = () => router.push({ pathname: "/words-session", params: { practice: "10" } });
   const statusCount = (f: StatusFilter) => order.reduce((n, w) => n + (matches(statusOf.get(w)!, f) ? 1 : 0), 0);
 
   const header = (
@@ -89,7 +90,7 @@ export default function Words() {
           onBack={leave}
           title={t.vocab.title}
           sub={unlocked.length ? t.track.summary(due, fresh) : t.vocab.none}
-          action={<StartOrExtra waiting={due + fresh} onStart={start} onExtra={extra} canExtra={ready > 0} />}
+          action={<StartOrExtra waiting={due + fresh} onStart={start} onExtra={extra} canExtra={ready > 0} onPractice={started ? practise : undefined} />}
         />
         <View style={{ height: 22 }} />
         <TodaySplit due={due} fresh={fresh} perDay={NEW_PER_DAY.words} onExtra={ready ? extra : undefined} />

@@ -7,7 +7,8 @@ import Svg, { Path } from "react-native-svg";
 import { Kun } from "@/components/AnswerPanel";
 import { SpeakButton } from "@/components/SpeakButton";
 import { Screen } from "@/components/Screen";
-import { Card, Circle, Ghost, Group, J, KanjiSquare, LinkButton, T } from "@/components/ui";
+import { Card, Circle, Ghost, Group, J, KanjiSquare, LinkButton, Mixed, T } from "@/components/ui";
+import { componentHint } from "@/lib/parts";
 import { t } from "@/i18n";
 import { useKeys } from "@/lib/useKeys";
 import { data, useApp, useNow } from "@/state/AppState";
@@ -81,6 +82,7 @@ export default function KanjiDetail() {
   const shown = allWords ? words : words.slice(0, 6);
   const nextDays = card && isStarted(card) ? Math.ceil((card.fsrs.due.getTime() - now) / 864e5) : null;
   const mnemonic = meta.mnemonics[k];
+  const hint = componentHint(k);
   // KANJIDIC lists う.まれる and うま.れる separately; one per spoken form is enough here.
   const kunUnique = [...new Map(kanji.kun.map((r) => [r.replace(/[.-]/g, ""), r])).values()];
   const kunShown = kunUnique.slice(0, 8), kunMore = kunUnique.length - kunShown.length;
@@ -174,7 +176,16 @@ export default function KanjiDetail() {
             </View>
           </>
         ) : (
-          <T size={16} color={mnemonic ? C.ink : C.onNavyMuted} style={{ lineHeight: 24 }}>{mnemonic ?? t.kanji.mnemonicEmpty}</T>
+          <>
+            <T size={16} color={mnemonic ? C.ink : C.onNavyMuted} style={{ lineHeight: 24 }}>{mnemonic ?? t.kanji.mnemonicEmpty}</T>
+            {!mnemonic && hint ? (
+              <View style={{ gap: 6, marginTop: 4 }}>
+                <T v="bold" size={13} color={C.onNavyMuted}>{t.kanji.parts}</T>
+                <Mixed text={hint} size={16} style={{ lineHeight: 24 }} />
+                <LinkButton label={t.kanji.useHint} style={{ alignSelf: "flex-start" }} onPress={() => { setDraft(`${hint}: `); setEditing(true); }} />
+              </View>
+            ) : null}
+          </>
         )}
       </Card>
 

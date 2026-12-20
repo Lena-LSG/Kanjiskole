@@ -1,6 +1,6 @@
-// A kana session: due kana first, new ones woven in, misses back three cards later. Same grades as the kanji.
+// A kana session: due kana in random order, new ones woven in and checked twice, misses back a few cards later.
 import {
-  afterAnswer, afterIntro, areConfusable, dueKana, extraNew, interleave, judgeKana, KANA, kanaItem, makeKanaExercise, NEW_PER_DAY, newKana, newToday,
+  afterAnswer, afterIntro, remaining, practiceCards, practiceCount, areConfusable, dueKana, extraNew, interleave, judgeKana, KANA, kanaItem, makeKanaExercise, NEW_PER_DAY, newKana, newToday,
   preview, toKana, type CardState, type Grade, type Item, type KanaExercise, type Script,
 } from "@kanjiskole/core";
 import { router, useLocalSearchParams } from "expo-router";
@@ -10,17 +10,21 @@ import { Screen } from "@/components/Screen";
 import { TopBar } from "@/components/TopBar";
 import { Card, Ghost, Group, J, LinkButton, Primary, T } from "@/components/ui";
 import { t } from "@/i18n";
+import { KANA_CUES } from "@/i18n/kanaCues";
 import { useKeys } from "@/lib/useKeys";
 import { hasVoice, say, useJapaneseVoice } from "@/lib/speech";
 import { SpeakButton } from "@/components/SpeakButton";
 import { useApp } from "@/state/AppState";
 import { C, R } from "@/theme";
 
+/** What sets a look-alike kana apart, in the UI language. */
+const cue = (k: string): string | undefined => KANA_CUES[t.locale.startsWith("da") ? "da" : "en"][k];
+
 const leave = () => (router.canGoBack() ? router.back() : router.replace("/kana"));
 
 export default function KanaSession() {
   const { cards, events, meta, record } = useApp();
-  const { script: s, extra: rawExtra } = useLocalSearchParams<{ script?: string; extra?: string }>();
+  const { script: s, extra: rawExtra, practice } = useLocalSearchParams<{ script?: string; extra?: string; practice?: string }>();
   const script: Script = s === "kata" ? "kata" : "hira";
   const [q, setQ] = useState<Item[]>(() => {
     const now = Date.now();
@@ -28,6 +32,8 @@ export default function KanaSession() {
     // "5 extra new": only new kana, beyond the day's allowance.
     const extra = extraNew(rawExtra);
     if (extra !== null) return interleave([], newKana(cards, extra, script), "quiz");
+    const old = practiceCount(practice);
+    if (old !== null) return interleave(practiceCards(cards, now, old, (k) => kanaItem(k)?.script === script, roll), [], "quiz");
     const due = dueKana(cards, now, roll).filter((k) => kanaItem(k)!.script === script);
     const left = Math.max(0, NEW_PER_DAY.kana - newToday(events, now, roll, (k) => !!kanaItem(k)));
     return interleave(due, newKana(cards, left, script), "quiz");
@@ -49,7 +55,9 @@ export default function KanaSession() {
   }
 
   const item = kanaItem(head.k)!;
-  const bar = <TopBar onBack={leave} progress={total ? done / total : 0} label={`${done}/${total}`} />;
+  // Misses and second checks add answers, so the bar counts what's left, not the starting size.
+  const toGo = done + remaining(q);
+  const bar = <TopBar onBack={leave} progress={toGo ? done / toGo : 0} label={`${done}/${toGo}`} />;
   if (head.t === "intro") {
     const next = () => { setQ((cur) => afterIntro(cur)); setStep((x) => x + 1); };
     return <Intro key={step} bar={bar} k={item.k} r={item.r} onDone={next} />;
@@ -101,7 +109,8 @@ function Quiz({ bar, fresh, itemK, card, onSettle }: {
   const [start] = useState(() => Date.now());
   const [res, setRes] = useState<{ ok: boolean; answer: string; at: number } | null>(null);
   const [typed, setTyped] = useState("");
-  const pv = useMemo(() => preview(card, start), [card, start]);
+  const { retention } = useApp().meta.settings; // the intervals shown must be the ones the schedule will use
+  const pv = useMemo(() => preview(card, start, { requestRetention: retention }), [card, start, retention]);
   const [right] = useState(() => t.session.right[Math.floor(Math.random() * t.session.right.length)]!);
 
   const go = (g: Grade, ok = res?.ok ?? false) => onSettle(g, ex, ok, res?.answer, (res?.at ?? Date.now()) - start);
@@ -181,8 +190,8 @@ function Quiz({ bar, fresh, itemK, card, onSettle }: {
               <T v="bold" size={14} color={C.onNavyMuted} style={{ letterSpacing: 0.5 }}>{t.why.toUpperCase()}</T>
               <T size={17} style={{ lineHeight: 25 }}>
                 {!picked ? t.kana.isRead(item.k, item.r)
-                  : areConfusable(item.k, picked.k) ? t.kana.mixup(item.k, item.r, picked.k, picked.r)
-                  : t.kana.picked(picked.k, picked.r, item.k, item.r)}
+                  : areConfusable(item.k, picked.k) ? t.kana.mixup(item.k, item.r, cue(item.k), picked.k, picked.r, cue(picked.k))
+                  : t.kana.picked(picked.k, picked.r, item.k, item.r, picked.row === item.row, picked.r.at(-1) === item.r.at(-1) && picked.row !== item.row)}
               </T>
             </Card>
           ) : null}

@@ -24,6 +24,9 @@ export function extraNew(raw: string | string[] | undefined): number | null {
   return Number.isFinite(n) && n > 0 ? Math.min(30, n) : 5;
 }
 
+/** "Practise old cards": how many, from a URL parameter, clamped to 1–30 like `extraNew`. */
+export const practiceCount = extraNew;
+
 export interface StageCounts { unseen: number; learning: number; young: number; mature: number; total: number }
 
 /** Stage counts over a fixed set of keys (a script's kana, a level's words). */

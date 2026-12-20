@@ -1,7 +1,7 @@
 // Card state, derived from the event log with FSRS (ts-fsrs).
 import { createEmptyCard, fsrs, generatorParameters, State, type Card, type FSRS } from "ts-fsrs";
 import { addStudyDays, DEFAULT_ROLLOVER, endOfStudyDay } from "./day.ts";
-import { byTime, type Grade, type KanjiEvent } from "./events.ts";
+import { byTime, isUsableEvent, type Grade, type KanjiEvent } from "./events.ts";
 
 export { State };
 
@@ -110,7 +110,8 @@ export function replay(
 ): Map<string, CardState> {
   const f = scheduler(opts);
   const cards = new Map<string, CardState>();
-  for (const e of [...events].sort(byTime)) applyEvent(cards, e, f, opts.rolloverHour);
+  // Unusable events are skipped, not fatal (see isUsableEvent); a throw here would show an empty app.
+  for (const e of events.filter(isUsableEvent).sort(byTime)) applyEvent(cards, e, f, opts.rolloverHour);
   return cards;
 }
 

@@ -9,10 +9,10 @@ import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { SpeakButton } from "@/components/SpeakButton";
 import { Fact, Hero, Hub, Segmented, SectionTitle, Sheet, StageBar, StageDot, StartOrExtra, TodaySplit, STAGE_COLOR } from "@/components/Track";
-import { Card, Ghost, J, T } from "@/components/ui";
+import { Card, Ghost, J, T, WhitePill } from "@/components/ui";
 import { t } from "@/i18n";
 import { useKeys } from "@/lib/useKeys";
-import { useApp, useNow } from "@/state/AppState";
+import { data, useApp, useNow } from "@/state/AppState";
 import { C } from "@/theme";
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
@@ -165,8 +165,13 @@ export default function Kana() {
   const left = Math.max(0, NEW_PER_DAY.kana - newToday(events, now, roll, (k) => !!kanaItem(k)));
   const fresh = useMemo(() => newKana(cards, left, script).length, [cards, left, script]);
   const unstarted = p.total - p.started;
+  // The bridge to kanji: once every hiragana is under way and no kanji has been started yet.
+  const hira = useMemo(() => kanaProgress(cards, "hira"), [cards]);
+  const kanjiStarted = useMemo(() => [...cards.values()].some((c) => isStarted(c) && !!data.get(c.k)), [cards]);
+  const readyForKanji = hira.started === hira.total && !kanjiStarted;
   const start = () => router.push({ pathname: "/kana-session", params: { script } });
   const extra = () => router.push({ pathname: "/kana-session", params: { script, extra: "5" } });
+  const practise = () => router.push({ pathname: "/kana-session", params: { script, practice: "10" } });
 
   return (
     <Hub glyph={script === "hira" ? "あ" : "ア"}>
@@ -174,7 +179,7 @@ export default function Kana() {
         onBack={leave}
         title={t.kana.title}
         sub={t.track.summary(due, fresh)}
-        action={<StartOrExtra waiting={due + fresh} onStart={start} onExtra={extra} canExtra={unstarted > 0} />}
+        action={<StartOrExtra waiting={due + fresh} onStart={start} onExtra={extra} canExtra={unstarted > 0} onPractice={p.started ? practise : undefined} />}
       />
       <View style={{ marginTop: 22 }}>
         <Segmented label={t.kana.title} value={script} onChange={setScript} options={[{ value: "hira", label: t.kana.hira }, { value: "kata", label: t.kana.kata }]} />
@@ -188,6 +193,14 @@ export default function Kana() {
         </View>
         <StageBar counts={counts} />
       </Card>
+
+      {readyForKanji ? (
+        <Card navy style={{ gap: 10 }}>
+          <T v="black" size={22}>{t.kana.readyTitle}</T>
+          <T size={15} color={C.onNavy} style={{ lineHeight: 22 }}>{t.kana.readySub}</T>
+          <WhitePill label={t.kana.readyGo} onPress={() => router.push("/session")} />
+        </Card>
+      ) : null}
 
       <T size={14} color={C.muted}>{t.kana.tapHint}</T>
       <Chart script={script} onPick={setPicked} />

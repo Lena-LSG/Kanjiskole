@@ -1,20 +1,31 @@
 // IndexedDB in the browser. (expo-sqlite's web build needs COOP/COEP headers, which GitHub Pages can't send.)
-import type { KanjiEvent } from "@kanjiskole/core";
+// Versioned like the native store (migrations.ts), read tolerantly, and marked persistent so the browser doesn't
+// evict it when space runs low.
+import { isUsableEvent, type KanjiEvent } from "@kanjiskole/core";
+import { IDB_VERSION } from "./migrations";
 import type { Store } from "./types";
 
 let db: Promise<IDBDatabase> | undefined;
 
 function open(): Promise<IDBDatabase> {
   db ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open("kanjiskole", 1);
-    req.onupgradeneeded = () => {
+    const req = indexedDB.open("kanjiskole", IDB_VERSION);
+    req.onupgradeneeded = (ev) => {
       const d = req.result;
-      const ev = d.createObjectStore("events", { keyPath: "id" });
-      ev.createIndex("at", "at");
-      ev.createIndex("synced", "synced");
-      d.createObjectStore("meta");
+      const old = ev.oldVersion;
+      // Additive steps only, one block per version (see migrations.ts).
+      if (old < 1) {
+        const events = d.createObjectStore("events", { keyPath: "id" });
+        events.createIndex("at", "at");
+        events.createIndex("synced", "synced");
+        d.createObjectStore("meta");
+      }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      // Ask the browser to keep this data under storage pressure (granted silently for installed or engaged sites).
+      navigator.storage?.persist?.().catch(() => undefined);
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error ?? new Error("IndexedDB open failed"));
   });
   return db;
@@ -39,7 +50,9 @@ export const store: Store = {
   async loadEvents() {
     const tx = (await open()).transaction("events");
     const rows = await request(tx.objectStore("events").index("at").getAll() as IDBRequest<Row[]>);
-    return rows.map((r) => r.event);
+    const events = rows.map((r) => r.event as unknown).filter(isUsableEvent);
+    if (events.length < rows.length) console.warn(`Kanjiskole: skipped ${rows.length - events.length} unreadable event(s); they stay stored`);
+    return events;
   },
   async append(events) {
     const tx = (await open()).transaction("events", "readwrite");

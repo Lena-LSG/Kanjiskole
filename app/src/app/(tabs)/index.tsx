@@ -1,14 +1,14 @@
 // Home: kanji-first. Today's kanji, the kana and vocabulary tracks, accuracy, streak, and the map of every kanji.
 import { dueKana, dueWords, inTrack, KANA, isStarted, retention, streak, vocabProgress } from "@kanjiskole/core";
 import { router } from "expo-router";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MAX_W } from "@/components/Screen";
 import { ProgressMap } from "@/components/ProgressMap";
 import { Ring } from "@/components/Ring";
 import { TAB_BAR_SPACE } from "@/components/TabBar";
-import { Circle, Group, J, Row, T, WhitePill } from "@/components/ui";
+import { Circle, Group, J, LinkButton, Row, T, WhitePill } from "@/components/ui";
 import { t } from "@/i18n";
 import { todayCounts } from "@/lib/today";
 import { useKnown } from "@/lib/known";
@@ -72,6 +72,9 @@ export default function Home() {
   const acc = useMemo(() => retention(events, now - 30 * 864e5, inTrack("kanji")), [events, now]);
   const days = useMemo(() => streak(events, now, meta.settings.rolloverHour), [events, now, meta.settings.rolloverHour]);
   const waiting = c.due + c.newLeft;
+  // A brand-new install starts at the welcome screen; anyone with progress (or who answered it) never sees it.
+  const fresh = !meta.welcomed && events.length === 0;
+  useEffect(() => { if (fresh) router.replace("/welcome"); }, [fresh]);
   const known = useKnown(cards);
   const kanaDue = useMemo(() => dueKana(cards, now, meta.settings.rolloverHour).length, [cards, now, meta.settings.rolloverHour]);
   const kanaStarted = useMemo(() => KANA.filter((x) => isStarted(cards.get(x.k))).length, [cards]);
@@ -106,7 +109,12 @@ export default function Home() {
           </View>
           {waiting
             ? <WhitePill label={t.home.start} onPress={() => router.push("/session")} />
-            : <WhitePill label={t.home.extra} onPress={() => router.push({ pathname: "/session", params: { extra: "5" } })} />}
+            : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
+                <WhitePill label={t.home.extra} onPress={() => router.push({ pathname: "/session", params: { extra: "5" } })} />
+                {c.started ? <LinkButton label={t.track.practice} accessibilityHint={t.track.practiceSub} onPress={() => router.push({ pathname: "/session", params: { practice: "10" } })} /> : null}
+              </View>
+            )}
 
           <View style={{ marginTop: 22, flexDirection: "row", borderRadius: 6, overflow: "hidden" }}>
             <View style={{ flex: 1, backgroundColor: C.surface, padding: 16, gap: 4 }}>

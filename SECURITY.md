@@ -17,7 +17,9 @@ The full review, the findings and their status, and the threat model that sync (
 
 ## Supply chain
 
-- Dependencies pinned to exact versions, at least two weeks old, installed with lifecycle scripts disabled.
+- Dependencies pinned to exact versions, installed with lifecycle scripts disabled. Routine updates wait two weeks,
+  because hijacked releases are usually caught within days; security fixes are taken at once, after checking that
+  they come from the usual publisher and that the diff is the advertised fix.
 - `npm run audit` fails on any advisory without an explicit, expiring exception.
 - Data sources pinned by SHA-256 or SRI; parsed, never executed.
 - CI actions pinned to commit SHAs; the workflow token is read-only except where a release needs to write.

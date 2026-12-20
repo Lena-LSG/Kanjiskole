@@ -1,6 +1,6 @@
 // Calibration: 25 kanji at a time in frequency order; the ones she taps are scheduled as known,
 // with a typed-reading check 3–4 weeks out.
-import { calibrationDue, isStarted } from "@kanjiskole/core";
+import { calibrationDue, isStarted, newlyUnlocked } from "@kanjiskole/core";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -8,6 +8,7 @@ import { Screen } from "@/components/Screen";
 import { TopBar } from "@/components/TopBar";
 import { Ghost, J, Primary, T } from "@/components/ui";
 import { t } from "@/i18n";
+import { useKnown } from "@/lib/known";
 import { useKeys } from "@/lib/useKeys";
 import { data, useApp } from "@/state/AppState";
 import { C, R } from "@/theme";
@@ -17,6 +18,8 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
 export default function Calibrate() {
   const { cards, events, meta, setMeta, record } = useApp();
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [unlocked, setUnlocked] = useState(0);
+  const known = useKnown(cards);
   const batch = useMemo(() => {
     const out: typeof data.kanji[number][] = [];
     for (let i = meta.calPos; i < data.kanji.length && out.length < 25; i++) {
@@ -29,6 +32,7 @@ export default function Calibrate() {
 
   const commit = () => {
     const now = Date.now();
+    setUnlocked(newlyUnlocked(data, known, new Set([...known, ...picked])).length);
     record([...picked].map((k) => ({ t: "calibrate" as const, k, due: calibrationDue(now, Math.random, meta.settings.rolloverHour) })));
     const lastK = batch[batch.length - 1];
     if (lastK) setMeta("calPos", data.pos(lastK) + 1);
@@ -73,6 +77,8 @@ export default function Calibrate() {
         })}
       </View>
       <T size={15} color={C.muted}>{t.calibrate.picked(picked.size, calibrated)}</T>
+      {unlocked ? <T size={15} color={C.highlight} accessibilityLiveRegion="polite">{t.session.unlocked(unlocked)}</T> : null}
+      {calibrated >= 50 ? <T size={14} color={C.muted} style={{ lineHeight: 20 }}>{t.calibrate.enough}</T> : null}
       <View style={{ gap: 10, marginTop: "auto" }}>
         <Primary label={t.calibrate.next} onPress={commit} />
         <Ghost label={t.calibrate.stop} onPress={() => { commit(); leave(); }} />
